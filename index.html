@@ -188,7 +188,8 @@
   .iti-liste button { font-size:12px; padding:2px 6px; border:1px solid var(--line); border-radius:5px; background:#fff; cursor:pointer; }
   .iti-num { width:18px; height:18px; border-radius:50%; background:#161616; color:#fff; font:700 11px/14px system-ui; text-align:center; border:2px solid #fff; box-shadow:0 0 0 1px #0006; box-sizing:border-box; }
   .iti-total { margin-top:10px; font-weight:600; }
-  #iti-print { display:none; } .iti-lecture .iti-edit { display:none !important; } .iti-lecture .iti-liste li { grid-template-columns:26px 1fr; } .iti-val { display:flex; gap:8px; align-items:flex-start; } .iti-val > span:not(.num) { flex:1; min-width:0; }
+  #iti-print { display:none; } .iti-lecture .iti-edit { display:none !important; } .iti-roles { display:flex; gap:6px; flex-wrap:wrap; margin-top:3px; } .iti-roles button { border:0 !important; background:none !important; padding:0 !important; color:var(--accent); text-decoration:underline; font-size:12px !important; }
+  .iti-gl { cursor:grab; } .iti-val.glisse { opacity:.4; } .iti-val.depot { box-shadow:0 -2px 0 var(--accent); } .iti-lecture .iti-liste li { grid-template-columns:26px 1fr; } .iti-val { display:flex; gap:8px; align-items:flex-start; } .iti-val > span:not(.num) { flex:1; min-width:0; }
   body.imprime-iti #map { width:190mm !important; height:120mm !important; }   /* la carte prend la taille de la feuille avant d'être cadrée */
   @media print { body.imprime-iti > *:not(#map):not(#iti-print):not(script):not(style) { display:none !important; } body.imprime-iti .leaflet-control-container { display:none !important; } body.imprime-iti { overflow:visible; height:auto; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
     body.imprime-iti #iti-print { display:block; color:#161616; } #iti-print h1 { font-size:20px; margin:14px 0 4px; } #iti-print h2 { font-size:17px; margin:0; } #iti-print .ip-meta { margin:0 0 10px; color:#444; font-size:13px; }
@@ -311,7 +312,7 @@
 <aside id="fiche-panel" aria-label="Fiche du point" aria-hidden="true"></aside>
 
 <script>
-const VERSION = '142';
+const VERSION = '143';
 const peutModifier = !/[?&]readonly=(1|true)/i.test(location.search);
 const FORMES = ['rond','goutte','carre','losange','triangle'], FORMES_LIB = { rond:'Rond', goutte:'Goutte', carre:'Carré', losange:'Losange', triangle:'Triangle' }, SYMBOLES = { rond:'●', carre:'■', losange:'◆', triangle:'▲' };
 const pastille = (f, c, t, bc, be, tail) => `<span class="sw" style="width:${tail + 4}px"><span class="pin f-${f}${sombre(c) ? ' sombre' : ''}" style="background:${c};${bc ? (be === 0 ? 'border:0;' : `border:${Math.max(1, Math.round((be ?? 3) * tail / 30))}px solid ${bc};`) : ''}width:${tail}px;height:${tail}px;font-size:${String(t || '').length > 2 ? Math.round(tail * 0.36) : Math.round(tail * 0.55)}px"><span>${esc(t || '')}</span></span></span>`;
@@ -1367,7 +1368,7 @@ function itiDessiner() {
   const finLeg = (iti.arrivee || iti.retour) && iti.legs.length ? iti.legs[iti.legs.length - 1] : undefined;
   const A = iti.adr, ph = esc(opt('iti_ph', ITI_PH)), res = role => `<ul class="iti-adr-res" data-res="${role}">${A.role === role ? itiResHtml() : ''}</ul>`;
   const champ = (role, titre, pt, lib, leg, pid) => `<div class="iti-bloc"><div class="iti-tit">${esc(titre)}</div>${pt
-    ? `<div class="iti-val"><span class="num">${role === 'dep' ? 1 : (iti.depart ? 1 : 0) + iti.ids.length + 1}</span> <span>${pid !== undefined ? pastilleIti(pid) : ''}${esc(lib || 'point choisi sur la carte')}${info(leg)}</span><button type="button" data-i="${role === 'dep' ? 'deldep' : 'delarr'}" class="iti-btn2 iti-edit" aria-label="Retirer">✕</button></div>`
+    ? `<div class="iti-val${iti.valide ? '' : ' iti-gl'}" draggable="${!iti.valide}" data-s="${role === 'dep' ? 0 : (iti.depart ? 1 : 0) + iti.ids.length}"><span class="num">${role === 'dep' ? 1 : (iti.depart ? 1 : 0) + iti.ids.length + 1}</span> <span>${pid !== undefined ? pastilleIti(pid) : ''}${esc(lib || 'point choisi sur la carte')}${info(leg)}</span><button type="button" data-i="${role === 'dep' ? 'deldep' : 'delarr'}" class="iti-btn2 iti-edit" aria-label="Retirer">✕</button></div>`
     : `<div class="iti-champ iti-edit"><input type="search" data-iti-q="${role}" value="${esc(A.role === role ? A.q : '')}" placeholder="${ph}" aria-label="${esc(titre)}">${role === 'dep' && opt('iti_pos', true) !== false ? '<button type="button" data-i="pos" class="iti-btn2" title="Ma position" aria-label="Ma position">🧭</button>' : ''}</div><p class="vide iti-aide iti-edit" data-hint="${role}" style="font-size:13px"${attendDepart === role ? '' : ' hidden'}>Cliquez sur un point de la carte, ou tapez un nom ou une adresse.</p>${res(role)}`}</div>`;
   const defil = (itiPanel.querySelector('.fp-corps') || {}).scrollTop || 0;
   itiPanel.innerHTML = `<div class="fp-tete" style="--niv:var(--accent)"><button type="button" class="fp-fermer" data-i="fermer" aria-label="Fermer">✕</button><h2>${esc(opt('iti_titre', 'Itinéraire'))}</h2></div>
@@ -1376,7 +1377,7 @@ function itiDessiner() {
       ${champ('dep', opt('iti_lib_dep', ITI_DEP), iti.depart, iti.departLib, undefined, iti.departId)}
       ${champ('arr', opt('iti_lib_arr', ITI_ARR), iti.arrivee, iti.arriveeLib, finLeg, iti.arriveeId)}
       <div class="iti-bloc"><div class="iti-tit">Étapes</div>
-      ${iti.ids.length ? `<ol class="iti-liste">${iti.ids.map((id, k) => `<li draggable="${!iti.valide}" data-k="${k}"><span class="iti-poi iti-edit" aria-hidden="true" title="Glisser pour déplacer">⋮⋮</span><span class="num">${(iti.depart ? 1 : 0) + k + 1}</span><span>${pastilleIti(id)}${esc(nomDe(id))}${info(legDe(k))}</span><span class="iti-edit"><button type="button" data-i="up" data-k="${k}" aria-label="Monter">▲</button> <button type="button" data-i="down" data-k="${k}" aria-label="Descendre">▼</button> <button type="button" data-i="del" data-k="${k}" aria-label="Retirer">✕</button></span></li>`).join('')}</ol>` : ''}
+      ${iti.ids.length ? `<ol class="iti-liste">${iti.ids.map((id, k) => `<li draggable="${!iti.valide}" data-k="${k}" data-s="${(iti.depart ? 1 : 0) + k}"><span class="iti-poi iti-edit" aria-hidden="true" title="Glisser pour déplacer">⋮⋮</span><span class="num">${(iti.depart ? 1 : 0) + k + 1}</span><span>${pastilleIti(id)}${esc(nomDe(id))}${info(legDe(k))}<span class="iti-edit iti-roles"><button type="button" data-i="en-dep" data-k="${k}">Mettre en départ</button><button type="button" data-i="en-arr" data-k="${k}">Mettre en arrivée</button></span></span><span class="iti-edit"><button type="button" data-i="up" data-k="${k}" aria-label="Monter">▲</button> <button type="button" data-i="down" data-k="${k}" aria-label="Descendre">▼</button> <button type="button" data-i="del" data-k="${k}" aria-label="Retirer">✕</button></span></li>`).join('')}</ol>` : ''}
       <button type="button" class="iti-plus iti-edit" data-i="plus">＋ Ajouter une étape</button>
       ${(A.ouvert && A.role === 'etape') || attendDepart === 'etape' ? `<div class="iti-champ iti-edit"><input type="search" data-iti-q="etape" value="${esc(A.role === 'etape' ? A.q : '')}" placeholder="${ph}" aria-label="Ajouter une étape"></div>
       <p class="vide iti-aide iti-edit" data-hint="etape" style="font-size:13px"${attendDepart === 'etape' ? '' : ' hidden'}>Cliquez sur des points de la carte, ou tapez un nom ou une adresse. <button type="button" data-i="fin-etape" class="iti-btn2">Terminer</button></p>${res('etape')}` : ''}
@@ -1470,6 +1471,12 @@ itiPanel.addEventListener('click', e => {
     case 'vider': iti.valide = false; iti.ids = []; iti.depart = iti.arrivee = null; iti.departLib = iti.arriveeLib = ''; iti.departId = iti.arriveeId = undefined; iti.adr = nouvAdr(); attendDepart = false; itiOrdre = 'trajet'; itiReset(); break;   // remet tout à zéro : départ, arrivée, étapes et trajet
     case 'up': case 'down': { const j = k + (a === 'up' ? -1 : 1); if (j >= 0 && j < iti.ids.length) { [iti.ids[k], iti.ids[j]] = [iti.ids[j], iti.ids[k]]; itiOrdre = null; itiReset(); } break; }
     case 'del': iti.ids.splice(k, 1); itiReset(); break;
+    case 'en-dep': case 'en-arr': {   // une étape devient le départ ou l'arrivée ; l'ancien départ (ou arrivée) prend sa place dans les étapes
+      const dep = a === 'en-dep', id = iti.ids[k], pt = ptDe(id), lib = nomDe(id), ancien = dep ? iti.depart : iti.arrivee;
+      if (!pt) return;
+      if (ancien) itiDeplacer((iti.depart ? 1 : 0) + k, dep ? 0 : (iti.depart ? 1 : 0) + iti.ids.length);
+      else { iti.ids.splice(k, 1); const ident = typeof id === 'string' ? undefined : id; if (dep) { iti.depart = pt; iti.departLib = lib; iti.departId = ident; } else { iti.arrivee = pt; iti.arriveeLib = lib; iti.arriveeId = ident; } itiOrdre = null; itiReset(); }
+      break; }
     case 'opt': case 'opt-col': case 'opt-dir': { const avait = !!iti.total; if (a === 'opt-dir') itiDir = itiDir === 'desc' ? 'asc' : 'desc'; itiOptimiser(a !== 'opt'); if (avait) { itiCalculer(); return; } break; }   // un trajet déjà calculé est refait avec le nouvel ordre
     case 'plus': iti.adr = { ...nouvAdr('etape'), ouvert:!(iti.adr.ouvert && iti.adr.role === 'etape') }; if (!iti.adr.ouvert) attendDepart = false; itiDessiner(); { const q = itiPanel.querySelector('[data-iti-q="etape"]'); if (iti.adr.ouvert && q) q.focus(); } return;   // le champ s'ouvre et prend le focus : le choix sur la carte s'active
     case 'fin-etape': attendDepart = false; break;
@@ -1490,9 +1497,20 @@ itiPanel.addEventListener('click', e => {
   itiDessiner();
 });
 let glisse = -1;   // étape en cours de déplacement
-itiPanel.addEventListener('dragstart', e => { const li = e.target.closest && e.target.closest('.iti-liste li'); if (!li) return; glisse = +li.dataset.k; li.classList.add('glisse'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(glisse)); });
-itiPanel.addEventListener('dragover', e => { const li = e.target.closest && e.target.closest('.iti-liste li'); if (glisse < 0 || !li) return; e.preventDefault(); itiPanel.querySelectorAll('.depot').forEach(x => x.classList.remove('depot')); li.classList.add('depot'); });
-itiPanel.addEventListener('drop', e => { const li = e.target.closest && e.target.closest('.iti-liste li'); if (glisse < 0 || !li) return; e.preventDefault(); const k = +li.dataset.k; if (k !== glisse) { const [x] = iti.ids.splice(glisse, 1); iti.ids.splice(k, 0, x); itiOrdre = null; itiReset(); } glisse = -1; itiDessiner(); });
+const itiGl = e => e.target.closest && e.target.closest('[data-s][draggable="true"]');
+function itiDeplacer(de, vers) {   // départ, étapes et arrivée forment une seule suite : le premier devient le départ, le dernier l'arrivée
+  const hasD = !!iti.depart, hasA = !!iti.arrivee;
+  const q = []; if (hasD) q.push({ id:iti.departId, pt:iti.depart, lib:iti.departLib }); iti.ids.forEach(id => q.push({ id, pt:ptDe(id), lib:nomDe(id) })); if (hasA) q.push({ id:iti.arriveeId, pt:iti.arrivee, lib:iti.arriveeLib });
+  const [x] = q.splice(de, 1); q.splice(vers, 0, x);
+  const fin = t => ({ id:typeof t.id === 'string' ? undefined : t.id, pt:t.pt, lib:t.lib });
+  if (hasD) { const t = fin(q.shift()); iti.depart = t.pt; iti.departLib = t.lib; iti.departId = t.id; }
+  if (hasA) { const t = fin(q.pop()); iti.arrivee = t.pt; iti.arriveeLib = t.lib; iti.arriveeId = t.id; }
+  iti.ids = q.map(t => { if (t.id !== undefined) return t.id; const k = 'a' + (++nAdrEt); adrEt[k] = { pt:L.latLng(t.pt.lat, t.pt.lng), lib:t.lib }; return k; });
+  itiOrdre = null; itiReset();
+}
+itiPanel.addEventListener('dragstart', e => { const li = itiGl(e); if (!li) return; glisse = +li.dataset.s; li.classList.add('glisse'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(glisse)); });
+itiPanel.addEventListener('dragover', e => { const li = itiGl(e); if (glisse < 0 || !li) return; e.preventDefault(); itiPanel.querySelectorAll('.depot').forEach(x => x.classList.remove('depot')); li.classList.add('depot'); });
+itiPanel.addEventListener('drop', e => { const li = itiGl(e); if (glisse < 0 || !li) return; e.preventDefault(); const j = +li.dataset.s; const de = glisse; glisse = -1; if (j !== de) itiDeplacer(de, j); itiDessiner(); });
 itiPanel.addEventListener('dragend', () => { glisse = -1; itiPanel.querySelectorAll('.glisse, .depot').forEach(x => x.classList.remove('glisse', 'depot')); });
 map.on('click', e => {   // clic sur le fond de la carte pendant le choix d'un départ, d'une arrivée ou d'une étape : l'endroit cliqué est pris
   if (!attendDepart) return; const ro = attendDepart;
