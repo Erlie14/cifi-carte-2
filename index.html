@@ -188,12 +188,12 @@
   .iti-liste button { font-size:12px; padding:2px 6px; border:1px solid var(--line); border-radius:5px; background:#fff; cursor:pointer; }
   .iti-num { width:18px; height:18px; border-radius:50%; background:#161616; color:#fff; font:700 11px/14px system-ui; text-align:center; border:2px solid #fff; box-shadow:0 0 0 1px #0006; box-sizing:border-box; }
   .iti-total { margin-top:10px; font-weight:600; }
-  #iti-print { display:none; } .iti-lecture .iti-edit { display:none !important; }
+  #iti-print { display:none; } .iti-lecture .iti-edit { display:none !important; } .iti-lecture .iti-liste li { grid-template-columns:26px 1fr; } .iti-val { display:flex; gap:8px; align-items:flex-start; } .iti-val > span:not(.num) { flex:1; min-width:0; }
   body.imprime-iti #map { width:190mm !important; height:120mm !important; }   /* la carte prend la taille de la feuille avant d'être cadrée */
   @media print { body.imprime-iti > *:not(#map):not(#iti-print):not(script):not(style) { display:none !important; } body.imprime-iti .leaflet-control-container { display:none !important; } body.imprime-iti { overflow:visible; height:auto; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
     body.imprime-iti #iti-print { display:block; color:#161616; } #iti-print h1 { font-size:20px; margin:14px 0 4px; } #iti-print h2 { font-size:17px; margin:0; } #iti-print .ip-meta { margin:0 0 10px; color:#444; font-size:13px; }
     #iti-print .ip-et { break-inside:avoid; border-top:1px solid #ccc; padding:8px 0; } #iti-print .ip-tete { display:flex; align-items:center; gap:8px; font-weight:700; font-size:15px; } #iti-print .ip-n { width:22px; height:22px; border-radius:50%; background:#161616; color:#fff; font:700 12px/22px system-ui; text-align:center; flex:none; }
-    #iti-print .ip-leg { color:#444; font-size:12px; margin:2px 0 4px 30px; } #iti-print .ip-pop { margin-left:30px; font-size:12px; } #iti-print .ip-page { break-before:page; } #iti-print .fiche, #iti-print .fp-corps { box-shadow:none; border:0; max-width:none; } }
+    #iti-print .ip-leg { color:#444; font-size:12px; margin:2px 0 4px 30px; } #iti-print .ip-pop { margin-left:30px; font-size:12px; } #iti-print .ip-page { break-before:page; } #iti-print .fiche, #iti-print .fp-corps { box-shadow:none; border:0; max-width:none; } #iti-print .fiche .corps, #iti-print .fp-corps, #iti-print .mini-wrap, #iti-print details.theme { max-height:none !important; height:auto !important; overflow:visible !important; } #iti-print .fiche { width:auto; } #iti-print .ip-page .ip-tete { margin-bottom:10px; } }
   /* Police Marianne (réservée à l'État) : fournie localement (dossier lib/fonts) ou installée sur le poste */
   @font-face { font-family:Marianne; font-weight:400; font-style:normal; font-display:swap; src:local('Marianne'), local('Marianne-Regular'), url('./lib/fonts/Marianne-Regular.woff2') format('woff2'); }
   @font-face { font-family:Marianne; font-weight:400; font-style:italic; font-display:swap; src:local('Marianne Italic'), local('Marianne-Regular_Italic'), url('./lib/fonts/Marianne-Regular_Italic.woff2') format('woff2'); }
@@ -311,7 +311,7 @@
 <aside id="fiche-panel" aria-label="Fiche du point" aria-hidden="true"></aside>
 
 <script>
-const VERSION = '140';
+const VERSION = '141';
 const peutModifier = !/[?&]readonly=(1|true)/i.test(location.search);
 const FORMES = ['rond','goutte','carre','losange','triangle'], FORMES_LIB = { rond:'Rond', goutte:'Goutte', carre:'Carré', losange:'Losange', triangle:'Triangle' }, SYMBOLES = { rond:'●', carre:'■', losange:'◆', triangle:'▲' };
 const pastille = (f, c, t, bc, be, tail) => `<span class="sw" style="width:${tail + 4}px"><span class="pin f-${f}${sombre(c) ? ' sombre' : ''}" style="background:${c};${bc ? (be === 0 ? 'border:0;' : `border:${Math.max(1, Math.round((be ?? 3) * tail / 30))}px solid ${bc};`) : ''}width:${tail}px;height:${tail}px;font-size:${String(t || '').length > 2 ? Math.round(tail * 0.36) : Math.round(tail * 0.55)}px"><span>${esc(t || '')}</span></span></span>`;
@@ -1331,7 +1331,6 @@ function itiMarques() {
   itiPts.clearLayers();
   const n0 = iti.depart ? 1 : 0, nb = (p, n) => { if (p) L.marker(p, { icon:L.divIcon({ className:'', iconSize:[18,18], iconAnchor:[26,26], html:`<div class="iti-num">${n}</div>` }), interactive:false, zIndexOffset:1000 }).addTo(itiPts); };   // numéros : départ = 1, étapes, arrivée = dernier
   iti.ids.forEach((id, k) => nb(ptDe(id), n0 + k + 1)); nb(iti.depart, 1); nb(iti.arrivee, n0 + iti.ids.length + 1);
-  [[iti.depart, '🏁'], [iti.arrivee, '🎯']].forEach(([pt, ico]) => { if (pt) L.marker(pt, { icon:L.divIcon({ className:'', iconSize:[24,24], iconAnchor:[4,22], html:`<div style="font-size:22px;line-height:24px">${ico}</div>` }), interactive:false, zIndexOffset:1000 }).addTo(itiPts); });
 }
 function itiAvert() {   // avertissements affichés sous le titre (textes modifiables dans la configuration ; vides = masqués)
   const a = String(optBrut('iti_avert', ITI_AVERT)), b = String(optBrut('iti_avert_pied', ITI_AVERT_PIED));
@@ -1367,15 +1366,15 @@ function itiDessiner() {
   const info = l => l === undefined ? '' : l === null ? '<small>Trajet non calculé</small>' : `<small>${fmtDist(l.d)} · ${fmtDuree(l.t)}</small>`;
   const finLeg = (iti.arrivee || iti.retour) && iti.legs.length ? iti.legs[iti.legs.length - 1] : undefined;
   const A = iti.adr, ph = esc(opt('iti_ph', ITI_PH)), res = role => `<ul class="iti-adr-res" data-res="${role}">${A.role === role ? itiResHtml() : ''}</ul>`;
-  const champ = (role, titre, ico, pt, lib, leg, pid) => `<div class="iti-bloc"><div class="iti-tit">${esc(titre)}</div>${pt
-    ? `<div class="iti-val"><span class="num">${role === 'dep' ? 1 : (iti.depart ? 1 : 0) + iti.ids.length + 1}</span> ${ico} <span>${pid !== undefined ? pastilleIti(pid) : ''}${esc(lib || 'point choisi sur la carte')}${info(leg)}</span><button type="button" data-i="${role === 'dep' ? 'deldep' : 'delarr'}" class="iti-btn2 iti-edit" aria-label="Retirer">✕</button></div>`
+  const champ = (role, titre, pt, lib, leg, pid) => `<div class="iti-bloc"><div class="iti-tit">${esc(titre)}</div>${pt
+    ? `<div class="iti-val"><span class="num">${role === 'dep' ? 1 : (iti.depart ? 1 : 0) + iti.ids.length + 1}</span> <span>${pid !== undefined ? pastilleIti(pid) : ''}${esc(lib || 'point choisi sur la carte')}${info(leg)}</span><button type="button" data-i="${role === 'dep' ? 'deldep' : 'delarr'}" class="iti-btn2 iti-edit" aria-label="Retirer">✕</button></div>`
     : `<div class="iti-champ iti-edit"><input type="search" data-iti-q="${role}" value="${esc(A.role === role ? A.q : '')}" placeholder="${ph}" aria-label="${esc(titre)}">${role === 'dep' && opt('iti_pos', true) !== false ? '<button type="button" data-i="pos" class="iti-btn2" title="Ma position" aria-label="Ma position">🧭</button>' : ''}</div><p class="vide iti-aide iti-edit" data-hint="${role}" style="font-size:13px"${attendDepart === role ? '' : ' hidden'}>Cliquez sur un point de la carte, ou tapez un nom ou une adresse.</p>${res(role)}`}</div>`;
   const defil = (itiPanel.querySelector('.fp-corps') || {}).scrollTop || 0;
   itiPanel.innerHTML = `<div class="fp-tete" style="--niv:var(--accent)"><button type="button" class="fp-fermer" data-i="fermer" aria-label="Fermer">✕</button><h2>${esc(opt('iti_titre', 'Itinéraire'))}</h2></div>
     <div class="fp-corps${iti.valide ? ' iti-lecture' : ''}">${itiAvert()}
       <div class="iti-ligne iti-edit"><label><input type="radio" name="itimode" value="car"${iti.mode === 'car' ? ' checked' : ''}> 🚗 Voiture</label><label><input type="radio" name="itimode" value="pedestrian"${iti.mode === 'pedestrian' ? ' checked' : ''}> 🚶 À pied</label></div>
-      ${champ('dep', opt('iti_lib_dep', ITI_DEP), '🏁', iti.depart, iti.departLib, undefined, iti.departId)}
-      ${champ('arr', opt('iti_lib_arr', ITI_ARR), '🎯', iti.arrivee, iti.arriveeLib, finLeg, iti.arriveeId)}
+      ${champ('dep', opt('iti_lib_dep', ITI_DEP), iti.depart, iti.departLib, undefined, iti.departId)}
+      ${champ('arr', opt('iti_lib_arr', ITI_ARR), iti.arrivee, iti.arriveeLib, finLeg, iti.arriveeId)}
       <div class="iti-bloc"><div class="iti-tit">Étapes</div>
       ${iti.ids.length ? `<ol class="iti-liste">${iti.ids.map((id, k) => `<li draggable="${!iti.valide}" data-k="${k}"><span class="iti-poi iti-edit" aria-hidden="true" title="Glisser pour déplacer">⋮⋮</span><span class="num">${(iti.depart ? 1 : 0) + k + 1}</span><span>${pastilleIti(id)}${esc(nomDe(id))}${info(legDe(k))}</span><span class="iti-edit"><button type="button" data-i="up" data-k="${k}" aria-label="Monter">▲</button> <button type="button" data-i="down" data-k="${k}" aria-label="Descendre">▼</button> <button type="button" data-i="del" data-k="${k}" aria-label="Retirer">✕</button></span></li>`).join('')}</ol>` : ''}
       <button type="button" class="iti-plus iti-edit" data-i="plus">＋ Ajouter une étape</button>
@@ -1438,7 +1437,7 @@ async function itiCalculer(auto) {   // auto : calcul en direct pendant la prép
 }
 const itiImp = document.createElement('div'); itiImp.id = 'iti-print'; document.body.appendChild(itiImp);
 function popupSansBoutons(d) { const el = document.createElement('div'); el.innerHTML = fichier(d); if (el.querySelectorAll) el.querySelectorAll('.pied, button').forEach(x => x.remove()); return el.innerHTML; }
-function ficheOuverte(d) { return corpsFiche(d).replace(/<div class="fp-outils">.*?<\/div>/s, '').replace(/ open(?=[ >])/g, '').replace(/<details /g, '<details open '); }
+function ficheOuverte(d) { return corpsFiche(d).replace(/<div class="fp-outils">.*?<\/div>/s, '').replace(/<details\b([^>]*)>/g, (m, a) => '<details' + a.replace(/\sopen(?=\s|$)/g, '') + ' open>'); }
 function itiFeuille(complete) {   // feuille d'export : la mission dans l'ordre (départ, étapes, arrivée), avec le contenu du popup, puis (programmation complète) la fiche de chaque établissement
   const stops = [];
   if (iti.depart) stops.push({ id:iti.departId, lib:iti.departLib || 'Point choisi sur la carte' });
@@ -1446,8 +1445,8 @@ function itiFeuille(complete) {   // feuille d'export : la mission dans l'ordre 
   if (iti.arrivee) stops.push({ id:iti.arriveeId, lib:iti.arriveeLib || 'Point choisi sur la carte' });
   const leg = k => { const l = k > 0 && iti.legs[k - 1]; return l ? `${fmtDist(l.d)} · ${fmtDuree(l.t)}` : ''; };
   const liste = stops.map((x, k) => { const m = x.id !== undefined ? marqueurs.get(x.id) : null, d = m ? m._cifi : null;
-    return `<div class="ip-et"><div class="ip-tete"><span class="ip-n">${k + 1}</span>${d ? devant(d) : ''}<span>${esc(d ? (d.nom || 'Sans nom') : x.lib)}</span></div>${leg(k) ? `<div class="ip-leg">${esc(leg(k))}</div>` : ''}${d ? `<div class="ip-pop">${popupSansBoutons(d)}</div>` : ''}</div>`; }).join('');
-  const fiches = complete ? stops.map((x, k) => { const m = x.id !== undefined ? marqueurs.get(x.id) : null; return m ? `<section class="ip-page"><div class="ip-tete"><span class="ip-n">${k + 1}</span><h2>${esc(m._cifi.nom || 'Sans nom')}</h2></div><div class="fp-corps">${ficheOuverte(m._cifi)}</div></section>` : ''; }).join('') : '';
+    return `<div class="ip-et"><div class="ip-tete"><span class="ip-n">${k + 1}</span>${d ? devant(d) : ''}<span>${esc(d ? (d.nom || 'Sans nom') : x.lib)}</span></div>${leg(k) ? `<div class="ip-leg">${esc(leg(k))}</div>` : ''}${d && !complete ? `<div class="ip-pop">${popupSansBoutons(d)}</div>` : ''}</div>`; }).join('');
+  const fiches = complete ? stops.map((x, k) => { const m = x.id !== undefined ? marqueurs.get(x.id) : null; return m ? `<section class="ip-page"><div class="ip-tete"><span class="ip-n">${k + 1}</span>${devant(m._cifi)}<h2>${esc(m._cifi.nom || 'Sans nom')}</h2></div><div class="fp-corps">${ficheOuverte(m._cifi)}</div></section>` : ''; }).join('') : '';
   const tot = iti.total ? ` · Total : ${fmtDist(iti.total.d)} · ${fmtDuree(iti.total.t)}` : '';
   return `<h1>${esc(opt('iti_titre', 'Itinéraire'))}</h1><p class="ip-meta">${iti.mode === 'car' ? 'En voiture' : 'À pied'}${tot} · ${new Date().toLocaleDateString('fr-FR')}</p>${liste}${fiches}`;
 }
