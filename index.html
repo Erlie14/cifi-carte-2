@@ -188,9 +188,12 @@
   .iti-liste button { font-size:12px; padding:2px 6px; border:1px solid var(--line); border-radius:5px; background:#fff; cursor:pointer; }
   .iti-num { width:18px; height:18px; border-radius:50%; background:#161616; color:#fff; font:700 11px/14px system-ui; text-align:center; border:2px solid #fff; box-shadow:0 0 0 1px #0006; box-sizing:border-box; }
   .iti-total { margin-top:10px; font-weight:600; }
+  #iti-print { display:none; } .iti-lecture .iti-edit { display:none !important; }
   body.imprime-iti #map { width:190mm !important; height:120mm !important; }   /* la carte prend la taille de la feuille avant d'être cadrée */
-  @media print { body.imprime-iti > *:not(#map):not(#iti-panel):not(script):not(style) { display:none !important; } body.imprime-iti .leaflet-control-container { display:none !important; } body.imprime-iti { overflow:visible; height:auto; -webkit-print-color-adjust:exact; print-color-adjust:exact; }  body.imprime-iti #iti-panel { position:static; transform:none; visibility:visible; width:auto; box-shadow:none; }
-    body.imprime-iti .iti-actions, body.imprime-iti .fp-pied, body.imprime-iti .fp-fermer, body.imprime-iti .iti-liste button, body.imprime-iti .iti-ligne, body.imprime-iti #iti-retour { display:none; } }
+  @media print { body.imprime-iti > *:not(#map):not(#iti-print):not(script):not(style) { display:none !important; } body.imprime-iti .leaflet-control-container { display:none !important; } body.imprime-iti { overflow:visible; height:auto; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+    body.imprime-iti #iti-print { display:block; color:#161616; } #iti-print h1 { font-size:20px; margin:14px 0 4px; } #iti-print h2 { font-size:17px; margin:0; } #iti-print .ip-meta { margin:0 0 10px; color:#444; font-size:13px; }
+    #iti-print .ip-et { break-inside:avoid; border-top:1px solid #ccc; padding:8px 0; } #iti-print .ip-tete { display:flex; align-items:center; gap:8px; font-weight:700; font-size:15px; } #iti-print .ip-n { width:22px; height:22px; border-radius:50%; background:#161616; color:#fff; font:700 12px/22px system-ui; text-align:center; flex:none; }
+    #iti-print .ip-leg { color:#444; font-size:12px; margin:2px 0 4px 30px; } #iti-print .ip-pop { margin-left:30px; font-size:12px; } #iti-print .ip-page { break-before:page; } #iti-print .fiche, #iti-print .fp-corps { box-shadow:none; border:0; max-width:none; } }
   /* Police Marianne (réservée à l'État) : fournie localement (dossier lib/fonts) ou installée sur le poste */
   @font-face { font-family:Marianne; font-weight:400; font-style:normal; font-display:swap; src:local('Marianne'), local('Marianne-Regular'), url('./lib/fonts/Marianne-Regular.woff2') format('woff2'); }
   @font-face { font-family:Marianne; font-weight:400; font-style:italic; font-display:swap; src:local('Marianne Italic'), local('Marianne-Regular_Italic'), url('./lib/fonts/Marianne-Regular_Italic.woff2') format('woff2'); }
@@ -308,7 +311,7 @@
 <aside id="fiche-panel" aria-label="Fiche du point" aria-hidden="true"></aside>
 
 <script>
-const VERSION = '138';
+const VERSION = '140';
 const peutModifier = !/[?&]readonly=(1|true)/i.test(location.search);
 const FORMES = ['rond','goutte','carre','losange','triangle'], FORMES_LIB = { rond:'Rond', goutte:'Goutte', carre:'Carré', losange:'Losange', triangle:'Triangle' }, SYMBOLES = { rond:'●', carre:'■', losange:'◆', triangle:'▲' };
 const pastille = (f, c, t, bc, be, tail) => `<span class="sw" style="width:${tail + 4}px"><span class="pin f-${f}${sombre(c) ? ' sombre' : ''}" style="background:${c};${bc ? (be === 0 ? 'border:0;' : `border:${Math.max(1, Math.round((be ?? 3) * tail / 30))}px solid ${bc};`) : ''}width:${tail}px;height:${tail}px;font-size:${String(t || '').length > 2 ? Math.round(tail * 0.36) : Math.round(tail * 0.55)}px"><span>${esc(t || '')}</span></span></span>`;
@@ -1313,12 +1316,14 @@ function itiChoisirPoint(id) {   // départ, arrivée ou étape choisi en cliqua
   const m = marqueurs.get(id), ro = attendDepart; if (ro !== 'etape') attendDepart = false; if (!m) return;
   if (ro === 'etape') { if (!iti.ids.includes(id)) iti.ids.push(id); itiReset(); itiDessiner(); return; }   // les étapes se choisissent à la suite, jusqu'à « Terminer »
   const pt = m.getLatLng(), lib = m._cifi.nom || 'Sans nom';
-  if (ro === 'arr') { iti.arrivee = pt; iti.arriveeLib = lib; } else { iti.depart = pt; iti.departLib = lib; }
+  if (ro === 'arr') { iti.arrivee = pt; iti.arriveeLib = lib; iti.arriveeId = id; } else { iti.depart = pt; iti.departLib = lib; iti.departId = id; }   // l'identifiant sert à afficher le niveau de risque
   itiReset(); itiDessiner();
 }
+let itiPlanif = 0, itiJeton = 0;   // calcul automatique du trajet (attente de 0,8 s après le dernier changement) ; le jeton annule un calcul périmé
+function itiPlanifier() { clearTimeout(itiPlanif); if (iti.valide) return; itiPlanif = setTimeout(() => { if (!iti.valide && iti.ids.length + (iti.depart ? 1 : 0) + (iti.arrivee ? 1 : 0) >= 2) itiCalculer(true).catch(() => {}); }, 800); }
 let itiOrdre = 'trajet', itiRecalc = false;   // classement choisi : 'trajet', 'col' ou null ; il se refait tout seul à chaque changement, jusqu'à ce qu'on déplace une étape à la main
-function itiReset() { if (itiOrdre && !itiRecalc && iti.ids.length > 1 && iti.ids.length <= 40) { itiRecalc = true; try { itiOptimiserCalc(itiOrdre === 'col'); } finally { itiRecalc = false; } } iti.legs = []; iti.total = null; iti.msg = ''; itiRoute.clearLayers(); }
-function itiAjouter(ids) { ids.forEach(id => { if (!iti.ids.includes(id) && marqueurs.has(id)) iti.ids.push(id); }); itiReset(); ouvrirIti(); }
+function itiReset() { if (itiOrdre && !itiRecalc && iti.ids.length > 1 && iti.ids.length <= 40) { itiRecalc = true; try { itiOptimiserCalc(itiOrdre === 'col'); } finally { itiRecalc = false; } } iti.legs = []; iti.total = null; iti.msg = ''; itiJeton++; itiRoute.clearLayers(); itiPlanifier(); }
+function itiAjouter(ids) { iti.valide = false; ids.forEach(id => { if (!iti.ids.includes(id) && marqueurs.has(id)) iti.ids.push(id); }); itiReset(); ouvrirIti(); }
 function ouvrirIti() { fermerFiche(); fermerProg(); itiRoute.addTo(map); itiPts.addTo(map); itiDessiner(); itiPanel.classList.add('ouvert'); itiPanel.setAttribute('aria-hidden', 'false'); voletAction = 'iti'; majFleches(); }
 function fermerIti() { if (voletAction === 'iti') { voletAction = null; majFleches(); } attendDepart = false; map.removeLayer(itiRoute); map.removeLayer(itiPts);   // le tracé quitte la carte ; l'itinéraire reste en mémoire pour la réouverture
   itiPanel.classList.remove('ouvert'); itiPanel.setAttribute('aria-hidden', 'true'); }
@@ -1362,28 +1367,28 @@ function itiDessiner() {
   const info = l => l === undefined ? '' : l === null ? '<small>Trajet non calculé</small>' : `<small>${fmtDist(l.d)} · ${fmtDuree(l.t)}</small>`;
   const finLeg = (iti.arrivee || iti.retour) && iti.legs.length ? iti.legs[iti.legs.length - 1] : undefined;
   const A = iti.adr, ph = esc(opt('iti_ph', ITI_PH)), res = role => `<ul class="iti-adr-res" data-res="${role}">${A.role === role ? itiResHtml() : ''}</ul>`;
-  const champ = (role, titre, ico, pt, lib, leg) => `<div class="iti-bloc"><div class="iti-tit">${esc(titre)}</div>${pt
-    ? `<div class="iti-val"><span class="num">${role === 'dep' ? 1 : (iti.depart ? 1 : 0) + iti.ids.length + 1}</span> ${ico} <span>${esc(lib || 'point choisi sur la carte')}${info(leg)}</span><button type="button" data-i="${role === 'dep' ? 'deldep' : 'delarr'}" class="iti-btn2" aria-label="Retirer">✕</button></div>`
-    : `<div class="iti-champ"><input type="search" data-iti-q="${role}" value="${esc(A.role === role ? A.q : '')}" placeholder="${ph}" aria-label="${esc(titre)}">${role === 'dep' && opt('iti_pos', true) !== false ? '<button type="button" data-i="pos" class="iti-btn2" title="Ma position" aria-label="Ma position">🧭</button>' : ''}</div><p class="vide iti-aide" data-hint="${role}" style="font-size:13px"${attendDepart === role ? '' : ' hidden'}>Cliquez sur un point de la carte, ou tapez un nom ou une adresse.</p>${res(role)}`}</div>`;
+  const champ = (role, titre, ico, pt, lib, leg, pid) => `<div class="iti-bloc"><div class="iti-tit">${esc(titre)}</div>${pt
+    ? `<div class="iti-val"><span class="num">${role === 'dep' ? 1 : (iti.depart ? 1 : 0) + iti.ids.length + 1}</span> ${ico} <span>${pid !== undefined ? pastilleIti(pid) : ''}${esc(lib || 'point choisi sur la carte')}${info(leg)}</span><button type="button" data-i="${role === 'dep' ? 'deldep' : 'delarr'}" class="iti-btn2 iti-edit" aria-label="Retirer">✕</button></div>`
+    : `<div class="iti-champ iti-edit"><input type="search" data-iti-q="${role}" value="${esc(A.role === role ? A.q : '')}" placeholder="${ph}" aria-label="${esc(titre)}">${role === 'dep' && opt('iti_pos', true) !== false ? '<button type="button" data-i="pos" class="iti-btn2" title="Ma position" aria-label="Ma position">🧭</button>' : ''}</div><p class="vide iti-aide iti-edit" data-hint="${role}" style="font-size:13px"${attendDepart === role ? '' : ' hidden'}>Cliquez sur un point de la carte, ou tapez un nom ou une adresse.</p>${res(role)}`}</div>`;
   const defil = (itiPanel.querySelector('.fp-corps') || {}).scrollTop || 0;
   itiPanel.innerHTML = `<div class="fp-tete" style="--niv:var(--accent)"><button type="button" class="fp-fermer" data-i="fermer" aria-label="Fermer">✕</button><h2>${esc(opt('iti_titre', 'Itinéraire'))}</h2></div>
-    <div class="fp-corps">${itiAvert()}
-      <div class="iti-ligne"><label><input type="radio" name="itimode" value="car"${iti.mode === 'car' ? ' checked' : ''}> 🚗 Voiture</label><label><input type="radio" name="itimode" value="pedestrian"${iti.mode === 'pedestrian' ? ' checked' : ''}> 🚶 À pied</label></div>
-      ${champ('dep', opt('iti_lib_dep', ITI_DEP), '🏁', iti.depart, iti.departLib, undefined)}
-      ${champ('arr', opt('iti_lib_arr', ITI_ARR), '🎯', iti.arrivee, iti.arriveeLib, finLeg)}
+    <div class="fp-corps${iti.valide ? ' iti-lecture' : ''}">${itiAvert()}
+      <div class="iti-ligne iti-edit"><label><input type="radio" name="itimode" value="car"${iti.mode === 'car' ? ' checked' : ''}> 🚗 Voiture</label><label><input type="radio" name="itimode" value="pedestrian"${iti.mode === 'pedestrian' ? ' checked' : ''}> 🚶 À pied</label></div>
+      ${champ('dep', opt('iti_lib_dep', ITI_DEP), '🏁', iti.depart, iti.departLib, undefined, iti.departId)}
+      ${champ('arr', opt('iti_lib_arr', ITI_ARR), '🎯', iti.arrivee, iti.arriveeLib, finLeg, iti.arriveeId)}
       <div class="iti-bloc"><div class="iti-tit">Étapes</div>
-      ${iti.ids.length ? `<ol class="iti-liste">${iti.ids.map((id, k) => `<li draggable="true" data-k="${k}"><span class="iti-poi" aria-hidden="true" title="Glisser pour déplacer">⋮⋮</span><span class="num">${(iti.depart ? 1 : 0) + k + 1}</span><span>${pastilleIti(id)}${esc(nomDe(id))}${info(legDe(k))}</span><span><button type="button" data-i="up" data-k="${k}" aria-label="Monter">▲</button> <button type="button" data-i="down" data-k="${k}" aria-label="Descendre">▼</button> <button type="button" data-i="del" data-k="${k}" aria-label="Retirer">✕</button></span></li>`).join('')}</ol>` : ''}
-      <button type="button" class="iti-plus" data-i="plus">＋ Ajouter une étape</button>
-      ${(A.ouvert && A.role === 'etape') || attendDepart === 'etape' ? `<div class="iti-champ"><input type="search" data-iti-q="etape" value="${esc(A.role === 'etape' ? A.q : '')}" placeholder="${ph}" aria-label="Ajouter une étape"></div>
-      <p class="vide iti-aide" data-hint="etape" style="font-size:13px"${attendDepart === 'etape' ? '' : ' hidden'}>Cliquez sur des points de la carte, ou tapez un nom ou une adresse. <button type="button" data-i="fin-etape" class="iti-btn2">Terminer</button></p>${res('etape')}` : ''}
-      <div class="iti-actions"><button type="button" data-i="tous" class="iti-btn2">＋ Tous les points visibles</button></div>
-      ${!iti.ids.length ? '' : opt('iti_col', '') ? `<div class="iti-tit" style="margin-top:8px">Optimiser l’ordre</div><div class="iti-actions"><button type="button" data-i="opt" class="iti-btn2${itiOrdre === 'trajet' ? ' on' : ''}" aria-pressed="${itiOrdre === 'trajet'}">${itiOrdre === 'trajet' ? '✓ ' : ''}${esc(opt('iti_lib_opt1', 'Par le trajet'))}</button><button type="button" data-i="opt-col" class="iti-btn2${itiOrdre === 'col' ? ' on' : ''}" aria-pressed="${itiOrdre === 'col'}">${itiOrdre === 'col' ? '✓ ' : ''}${esc(opt('iti_lib_opt2', 'Par ' + libel(opt('iti_col', ''))))}</button><button type="button" data-i="opt-dir" class="iti-btn2${itiOrdre === 'col' ? ' on' : ''}" title="Inverser l’ordre" aria-label="Inverser l’ordre (actuellement ${itiDir === 'desc' ? 'décroissant' : 'croissant'})">${itiDir === 'desc' ? '↓' : '↑'}</button></div>` : '<div class="iti-actions"><button type="button" data-i="opt" class="iti-btn2">Optimiser l’ordre</button></div>'}
+      ${iti.ids.length ? `<ol class="iti-liste">${iti.ids.map((id, k) => `<li draggable="${!iti.valide}" data-k="${k}"><span class="iti-poi iti-edit" aria-hidden="true" title="Glisser pour déplacer">⋮⋮</span><span class="num">${(iti.depart ? 1 : 0) + k + 1}</span><span>${pastilleIti(id)}${esc(nomDe(id))}${info(legDe(k))}</span><span class="iti-edit"><button type="button" data-i="up" data-k="${k}" aria-label="Monter">▲</button> <button type="button" data-i="down" data-k="${k}" aria-label="Descendre">▼</button> <button type="button" data-i="del" data-k="${k}" aria-label="Retirer">✕</button></span></li>`).join('')}</ol>` : ''}
+      <button type="button" class="iti-plus iti-edit" data-i="plus">＋ Ajouter une étape</button>
+      ${(A.ouvert && A.role === 'etape') || attendDepart === 'etape' ? `<div class="iti-champ iti-edit"><input type="search" data-iti-q="etape" value="${esc(A.role === 'etape' ? A.q : '')}" placeholder="${ph}" aria-label="Ajouter une étape"></div>
+      <p class="vide iti-aide iti-edit" data-hint="etape" style="font-size:13px"${attendDepart === 'etape' ? '' : ' hidden'}>Cliquez sur des points de la carte, ou tapez un nom ou une adresse. <button type="button" data-i="fin-etape" class="iti-btn2">Terminer</button></p>${res('etape')}` : ''}
+      <div class="iti-actions iti-edit"><button type="button" data-i="tous" class="iti-btn2">＋ Tous les points visibles</button></div>
+      <div class="iti-edit">${!iti.ids.length ? '' : opt('iti_col', '') ? `<div class="iti-tit" style="margin-top:8px">Optimiser l’ordre</div><div class="iti-actions"><button type="button" data-i="opt" class="iti-btn2${itiOrdre === 'trajet' ? ' on' : ''}" aria-pressed="${itiOrdre === 'trajet'}">${itiOrdre === 'trajet' ? '✓ ' : ''}${esc(opt('iti_lib_opt1', 'Par le trajet'))}</button><button type="button" data-i="opt-col" class="iti-btn2${itiOrdre === 'col' ? ' on' : ''}" aria-pressed="${itiOrdre === 'col'}">${itiOrdre === 'col' ? '✓ ' : ''}${esc(opt('iti_lib_opt2', 'Par ' + libel(opt('iti_col', ''))))}</button><button type="button" data-i="opt-dir" class="iti-btn2${itiOrdre === 'col' ? ' on' : ''}" title="Inverser l’ordre" aria-label="Inverser l’ordre (actuellement ${itiDir === 'desc' ? 'décroissant' : 'croissant'})">${itiDir === 'desc' ? '↓' : '↑'}</button></div>` : '<div class="iti-actions"><button type="button" data-i="opt" class="iti-btn2">Optimiser l’ordre</button></div>'}</div>
       <div class="iti-actions"><button type="button" data-i="vider" class="iti-btn2">Réinitialiser</button></div></div>
-      ${iti.arrivee ? '' : `<label style="font-size:14px"><input type="checkbox" id="iti-retour"${iti.retour ? ' checked' : ''}> Revenir au point de départ${iti.retour && finLeg !== undefined ? ' ' + info(finLeg) : ''}</label>`}
-      <div class="iti-actions"><button type="button" data-i="calc" class="prim">Calculer l’itinéraire</button></div>
+      ${iti.arrivee ? '' : `<label class="iti-edit" style="font-size:14px"><input type="checkbox" id="iti-retour"${iti.retour ? ' checked' : ''}> Revenir au point de départ${iti.retour && finLeg !== undefined ? ' ' + info(finLeg) : ''}</label>`}
+      <div class="iti-actions">${iti.valide ? '<button type="button" data-i="modifier" class="iti-btn2">Modifier la programmation</button>' : `<button type="button" data-i="valider" class="prim">${esc(opt('iti_lib_valider', 'Valider l’itinéraire de la mission'))}</button>`}</div>
       ${iti.msg ? `<p class="vide" style="font-size:13px">${esc(iti.msg)}</p>` : ''}
       ${iti.total ? `<div class="iti-total">Total : ${fmtDist(iti.total.d)} · ${fmtDuree(iti.total.t)}</div>` : ''}
-    </div><div class="fp-pied"><button type="button" class="iti-btn2" data-i="imprimer">Imprimer</button></div>`;
+    </div>${iti.valide ? `<div class="fp-pied"><p class="vide" style="font-size:12px;margin:0 0 6px">Dans la fenêtre qui s’ouvre, choisissez « Enregistrer au format PDF ».</p><button type="button" class="iti-btn2" data-i="exp-syn">${esc(opt('iti_lib_exp1', 'Exporter la synthèse'))}</button> <button type="button" class="iti-btn2" data-i="exp-comp">${esc(opt('iti_lib_exp2', 'Exporter la programmation complète'))}</button></div>` : ''}`;
   const cp = itiPanel.querySelector('.fp-corps'); if (cp) cp.scrollTop = defil;   // le panneau ne remonte pas à chaque changement
   itiMarques();
 }
@@ -1404,9 +1409,13 @@ function itiOptimiserCalc(parColonne) {
     } }
   iti.ids = ordre; itiReset();
 }
-async function itiCalculer() {
+function itiDessinerEnGardantLeFocus() {   // redessine le panneau sans interrompre une saisie en cours
+  const a = typeof document !== 'undefined' ? document.activeElement : null, ro = a && a.dataset && a.dataset.itiQ; itiDessiner();
+  if (ro) { const n = itiPanel.querySelector(`[data-iti-q="${ro}"]`); if (n && n.focus) { n.focus(); try { n.setSelectionRange(n.value.length, n.value.length); } catch (e) { /* champ sans sélection */ } } }
+}
+async function itiCalculer(auto) {   // auto : calcul en direct pendant la préparation (la carte ne bouge pas) ; sinon calcul final à la validation
   if (iti.ids.length + (iti.depart ? 1 : 0) + (iti.arrivee ? 1 : 0) < 2) { iti.msg = 'Il faut au moins 2 points : un départ, des étapes ou une arrivée.'; itiDessiner(); return; }
-  iti.msg = 'Calcul en cours…'; itiDessiner(); itiRoute.clearLayers();
+  const jeton = ++itiJeton; iti.msg = 'Calcul en cours…'; itiDessinerEnGardantLeFocus(); itiRoute.clearLayers();
   const url = String(opt('iti_url', 'https://data.geopf.fr/navigation/itineraire')), res = String(opt('iti_resource', 'bdtopo-osrm'));
   const pts = (iti.depart ? [iti.depart] : []).concat(iti.ids.map(ptDe)); if (iti.arrivee) pts.push(iti.arrivee); else if (iti.retour) pts.push(pts[0]);
   const legs = []; let td = 0, tt = 0, ko = 0;
@@ -1414,50 +1423,69 @@ async function itiCalculer() {
     const a = pts[i - 1], b = pts[i];
     try {
       const r = await fetch(`${url}?resource=${encodeURIComponent(res)}&start=${a.lng},${a.lat}&end=${b.lng},${b.lat}&profile=${iti.mode}&optimization=fastest&geometryFormat=geojson&getSteps=false&distanceUnit=meter&timeUnit=second`);
+      if (jeton !== itiJeton) return;
       if (!r.ok) throw new Error('HTTP ' + r.status);
       const j = await r.json(), d = (+j.distance || 0) * (j.distanceUnit === 'kilometer' ? 1000 : 1), t = (+j.duration || 0) * (j.timeUnit === 'hour' ? 3600 : j.timeUnit === 'minute' ? 60 : 1);
       legs.push({ d, t }); td += d; tt += t;
       if (j.geometry) L.geoJSON(j.geometry, { style:{ color: iti.mode === 'car' ? '#000091' : '#2a9d8f', weight:5, opacity:.85, dashArray: iti.mode === 'car' ? null : '2 8', lineCap:'round' }, interactive:false }).addTo(itiRoute);
     } catch (e) { legs.push(null); ko++; }
     await new Promise(ok => setTimeout(ok, 230));   // le service accepte 5 requêtes par seconde
+    if (jeton !== itiJeton) return;
   }
   iti.legs = legs; iti.total = { d:td, t:tt };
   iti.msg = ko ? `${ko} trajet(s) non calculé(s) : service injoignable ou point hors du réseau routier.` : '';
-  itiDessiner(); if (itiRoute.getLayers().length) map.fitBounds(itiRoute.getBounds(), { padding:[50,50] });
+  itiDessinerEnGardantLeFocus(); if (!auto && itiRoute.getLayers().length) map.fitBounds(itiRoute.getBounds(), { padding:[50,50] });
 }
-async function itiImprimer() {   // feuille imprimée : la carte cadrée sur l'itinéraire, puis la liste des étapes
+const itiImp = document.createElement('div'); itiImp.id = 'iti-print'; document.body.appendChild(itiImp);
+function popupSansBoutons(d) { const el = document.createElement('div'); el.innerHTML = fichier(d); if (el.querySelectorAll) el.querySelectorAll('.pied, button').forEach(x => x.remove()); return el.innerHTML; }
+function ficheOuverte(d) { return corpsFiche(d).replace(/<div class="fp-outils">.*?<\/div>/s, '').replace(/ open(?=[ >])/g, '').replace(/<details /g, '<details open '); }
+function itiFeuille(complete) {   // feuille d'export : la mission dans l'ordre (départ, étapes, arrivée), avec le contenu du popup, puis (programmation complète) la fiche de chaque établissement
+  const stops = [];
+  if (iti.depart) stops.push({ id:iti.departId, lib:iti.departLib || 'Point choisi sur la carte' });
+  iti.ids.forEach(id => stops.push({ id, lib:nomDe(id) }));
+  if (iti.arrivee) stops.push({ id:iti.arriveeId, lib:iti.arriveeLib || 'Point choisi sur la carte' });
+  const leg = k => { const l = k > 0 && iti.legs[k - 1]; return l ? `${fmtDist(l.d)} · ${fmtDuree(l.t)}` : ''; };
+  const liste = stops.map((x, k) => { const m = x.id !== undefined ? marqueurs.get(x.id) : null, d = m ? m._cifi : null;
+    return `<div class="ip-et"><div class="ip-tete"><span class="ip-n">${k + 1}</span>${d ? devant(d) : ''}<span>${esc(d ? (d.nom || 'Sans nom') : x.lib)}</span></div>${leg(k) ? `<div class="ip-leg">${esc(leg(k))}</div>` : ''}${d ? `<div class="ip-pop">${popupSansBoutons(d)}</div>` : ''}</div>`; }).join('');
+  const fiches = complete ? stops.map((x, k) => { const m = x.id !== undefined ? marqueurs.get(x.id) : null; return m ? `<section class="ip-page"><div class="ip-tete"><span class="ip-n">${k + 1}</span><h2>${esc(m._cifi.nom || 'Sans nom')}</h2></div><div class="fp-corps">${ficheOuverte(m._cifi)}</div></section>` : ''; }).join('') : '';
+  const tot = iti.total ? ` · Total : ${fmtDist(iti.total.d)} · ${fmtDuree(iti.total.t)}` : '';
+  return `<h1>${esc(opt('iti_titre', 'Itinéraire'))}</h1><p class="ip-meta">${iti.mode === 'car' ? 'En voiture' : 'À pied'}${tot} · ${new Date().toLocaleDateString('fr-FR')}</p>${liste}${fiches}`;
+}
+async function itiExporter(complete) {   // le navigateur ouvre la fenêtre d'impression : choisir « Enregistrer au format PDF »
   const c = map.getCenter(), z = map.getZoom(), pts = [iti.depart, ...iti.ids.map(ptDe), iti.arrivee].filter(Boolean), cadre = L.latLngBounds(pts);
   if (itiRoute.getLayers().length) cadre.extend(itiRoute.getBounds());
-  document.body.classList.add('imprime-iti');
+  itiImp.innerHTML = itiFeuille(complete); document.body.classList.add('imprime-iti');
   try {
     map.invalidateSize();
     if (cadre.isValid()) map.fitBounds(cadre, { padding:[24, 24], animate:false });
     await new Promise(ok => setTimeout(ok, 1500));   // le temps que le fond de carte se charge
     window.print();
-  } catch (e) { afficherMsg('Impression impossible ici : ' + esc(e.message || e)); }
-  finally { document.body.classList.remove('imprime-iti'); map.invalidateSize(); map.setView(c, z, { animate:false }); }
+  } catch (e) { afficherMsg('Export impossible ici : ' + esc(e.message || e)); }
+  finally { document.body.classList.remove('imprime-iti'); itiImp.innerHTML = ''; map.invalidateSize(); map.setView(c, z, { animate:false }); }
 }
 itiPanel.addEventListener('click', e => {
   const b = e.target.closest('button[data-i]'); if (!b) return; const a = b.dataset.i, k = +b.dataset.k;
   switch (a) {
     case 'fermer': fermerIti(); return;
     case 'tous': itiAjouter([...marqueurs.values()].filter(m => cluster.hasLayer(m)).sort((x, y) => String(x._cifi.nom).localeCompare(String(y._cifi.nom), 'fr')).map(m => m._cifi.id)); return;
-    case 'vider': iti.ids = []; iti.depart = iti.arrivee = null; iti.departLib = iti.arriveeLib = ''; iti.adr = nouvAdr(); attendDepart = false; itiOrdre = 'trajet'; itiReset(); break;   // remet tout à zéro : départ, arrivée, étapes et trajet
+    case 'vider': iti.valide = false; iti.ids = []; iti.depart = iti.arrivee = null; iti.departLib = iti.arriveeLib = ''; iti.departId = iti.arriveeId = undefined; iti.adr = nouvAdr(); attendDepart = false; itiOrdre = 'trajet'; itiReset(); break;   // remet tout à zéro : départ, arrivée, étapes et trajet
     case 'up': case 'down': { const j = k + (a === 'up' ? -1 : 1); if (j >= 0 && j < iti.ids.length) { [iti.ids[k], iti.ids[j]] = [iti.ids[j], iti.ids[k]]; itiOrdre = null; itiReset(); } break; }
     case 'del': iti.ids.splice(k, 1); itiReset(); break;
     case 'opt': case 'opt-col': case 'opt-dir': { const avait = !!iti.total; if (a === 'opt-dir') itiDir = itiDir === 'desc' ? 'asc' : 'desc'; itiOptimiser(a !== 'opt'); if (avait) { itiCalculer(); return; } break; }   // un trajet déjà calculé est refait avec le nouvel ordre
-    case 'calc': itiCalculer(); return;
     case 'plus': iti.adr = { ...nouvAdr('etape'), ouvert:!(iti.adr.ouvert && iti.adr.role === 'etape') }; if (!iti.adr.ouvert) attendDepart = false; itiDessiner(); { const q = itiPanel.querySelector('[data-iti-q="etape"]'); if (iti.adr.ouvert && q) q.focus(); } return;   // le champ s'ouvre et prend le focus : le choix sur la carte s'active
     case 'fin-etape': attendDepart = false; break;
-    case 'deldep': iti.depart = null; iti.departLib = ''; itiReset(); break;
-    case 'delarr': iti.arrivee = null; iti.arriveeLib = ''; itiReset(); break;
+    case 'deldep': iti.depart = null; iti.departLib = ''; iti.departId = undefined; itiReset(); break;
+    case 'delarr': iti.arrivee = null; iti.arriveeLib = ''; iti.arriveeId = undefined; itiReset(); break;
     case 'adr-go': itiChercherAdresse(); return;
     case 'adr-ok': case 'pt-ok': { const r = (a === 'pt-ok' ? iti.adr.pts : iti.adr.res)[k], ro = iti.adr.role; if (r) {
       if (ro === 'etape') { if (r.id !== undefined) { if (!iti.ids.includes(r.id)) iti.ids.push(r.id); } else itiAddAdr(L.latLng(r.lat, r.lng), 'Adresse : ' + r.lib); }
-      else { const pt = L.latLng(r.lat, r.lng), lib = r.id !== undefined ? r.lib : 'Adresse : ' + r.lib; if (ro === 'arr') { iti.arrivee = pt; iti.arriveeLib = lib; } else { iti.depart = pt; iti.departLib = lib; } }
+      else { const pt = L.latLng(r.lat, r.lng), lib = r.id !== undefined ? r.lib : 'Adresse : ' + r.lib; if (ro === 'arr') { iti.arrivee = pt; iti.arriveeLib = lib; iti.arriveeId = r.id; } else { iti.depart = pt; iti.departLib = lib; iti.departId = r.id; } }
       iti.adr = ro === 'etape' ? { ...nouvAdr('etape'), ouvert:true } : nouvAdr(); itiReset(); } break; }
     case 'pos': itiPosition(); return;
-    case 'imprimer': itiImprimer(); return;
+    case 'exp-syn': itiExporter(false); return;
+    case 'exp-comp': itiExporter(true); return;
+    case 'valider': iti.valide = true; clearTimeout(itiPlanif); attendDepart = false; itiCalculer(false); return;   // la programmation est terminée : le panneau passe en lecture
+    case 'modifier': iti.valide = false; itiDessiner(); itiPlanifier(); return;
     default: return;
   }
   itiDessiner();
@@ -1469,7 +1497,7 @@ itiPanel.addEventListener('drop', e => { const li = e.target.closest && e.target
 itiPanel.addEventListener('dragend', () => { glisse = -1; itiPanel.querySelectorAll('.glisse, .depot').forEach(x => x.classList.remove('glisse', 'depot')); });
 map.on('click', e => {   // clic sur le fond de la carte pendant le choix d'un départ, d'une arrivée ou d'une étape : l'endroit cliqué est pris
   if (!attendDepart) return; const ro = attendDepart;
-  if (ro === 'etape') itiAddAdr(e.latlng, 'Endroit choisi sur la carte'); else { attendDepart = false; if (ro === 'arr') { iti.arrivee = e.latlng; iti.arriveeLib = ''; } else { iti.depart = e.latlng; iti.departLib = ''; } }
+  if (ro === 'etape') itiAddAdr(e.latlng, 'Endroit choisi sur la carte'); else { attendDepart = false; if (ro === 'arr') { iti.arrivee = e.latlng; iti.arriveeLib = ''; iti.arriveeId = undefined; } else { iti.depart = e.latlng; iti.departLib = ''; iti.departId = undefined; } }
   itiReset(); itiDessiner();
 });
 itiPanel.addEventListener('focusin', e => {   // un clic dans une barre active le choix sur la carte (il s'arrête au choix, avec Échap, ou en passant à une autre barre)
@@ -1825,6 +1853,10 @@ function blocIti() {
     <label>Colonne proposée pour optimiser ${selectHtml('data-o="iti_col"', colsOpt(allCols), opt('iti_col', ''), 'Aucune (un seul bouton, selon le trajet)')}</label>
     <label>Texte du bouton « trajet » <input type="text" data-o="iti_lib_opt1" value="${esc(opt('iti_lib_opt1', 'Par le trajet'))}"></label>
     <label>Texte du bouton « colonne » <input type="text" data-o="iti_lib_opt2" value="${esc(opt('iti_lib_opt2', opt('iti_col', '') ? 'Par ' + libel(opt('iti_col', '')) : ''))}"></label>
+    <div class="rg-sous">Textes des boutons de la programmation</div>
+    <label>Bouton de validation <input type="text" data-o="iti_lib_valider" value="${esc(opt('iti_lib_valider', 'Valider l’itinéraire de la mission'))}"></label>
+    <label>Export court <input type="text" data-o="iti_lib_exp1" value="${esc(opt('iti_lib_exp1', 'Exporter la synthèse'))}"></label>
+    <label>Export complet <input type="text" data-o="iti_lib_exp2" value="${esc(opt('iti_lib_exp2', 'Exporter la programmation complète'))}"></label>
     <p class="vide" style="font-size:12px;margin:0">Deux boutons côte à côte : le trajet le plus court, ou l’ordre de la colonne choisie (une flèche inverse le sens). Pour une colonne de type Choix, l’ordre des choix dans Grist est utilisé.</p></section>
     <section><h3>Service de calcul</h3><label>Adresse du service de calcul d’itinéraire <input type="text" data-o="iti_url" value="${esc(opt('iti_url', 'https://data.geopf.fr/navigation/itineraire'))}"></label>
     <label>Ressource <input type="text" data-o="iti_resource" value="${esc(opt('iti_resource', 'bdtopo-osrm'))}"></label></section>`;
@@ -1886,7 +1918,7 @@ function majCfgClasses() { const b = document.body; if (b && b.classList) b.clas
 const cleLib = ks => ks.map(k => (LIB[k] || [])[0]).filter(Boolean);   // réglages (hors cfg) remis à zéro par « Réinitialiser cet onglet »
 const CLES_ONGLET = { points:['taille', 'regroupement', 'distance_m', ...cleLib(['liste']), 'lib_liste2', 'ico_liste', 'ico_liste2', 'aide_liste', 'ouv_liste'], popup:['larg_popup', 'haut_popup', 'larg_noms', 'pn_taille', 'pn_fonte', 'pn_coul_on', 'pn_coul', 'pv_taille', 'pv_fonte', 'pv_coul_on', 'pv_coul'],
   fiche:['larg_fiche', 'taille_fiche', 'larg_noms', 'ouverture', 'fn_taille', 'fn_fonte', 'fn_coul_on', 'fn_coul', 'fv_taille', 'fv_fonte', 'fv_coul_on', 'fv_coul'], filtres:['pos_commune', 'commune_filtre', 'commune_contour', 'liste_max', 'sug_on', 'sug_max', 'sug_min', ...cleLib(['q', 'filtres', 'commune']), 'ico_filtres', 'aide_q', 'aide_filtres'],
-  legende:['taille_legende', 'larg_pop_leg', 'haut_pop_leg', ...cleLib(['legende']), 'ico_legende', 'aide_legende', 'ouv_legende'], iti:['iti_lib_dep', 'iti_lib_arr', 'iti_ph', 'iti_niveau', 'iti_col', 'iti_lib_opt1', 'iti_lib_opt2', 'iti_url', 'iti_resource', 'iti_titre', 'iti_avert', 'iti_avert_pied', ...cleLib(['iti']), 'ico_iti', 'aide_iti'],
+  legende:['taille_legende', 'larg_pop_leg', 'haut_pop_leg', ...cleLib(['legende']), 'ico_legende', 'aide_legende', 'ouv_legende'], iti:['iti_lib_dep', 'iti_lib_arr', 'iti_ph', 'iti_niveau', 'iti_col', 'iti_lib_opt1', 'iti_lib_opt2', 'iti_lib_valider', 'iti_lib_exp1', 'iti_lib_exp2', 'iti_url', 'iti_resource', 'iti_titre', 'iti_avert', 'iti_avert_pied', ...cleLib(['iti']), 'ico_iti', 'aide_iti'],
   prog:[...cleLib(['prog']), 'ico_prog', 'aide_prog', 'prog_titre'], general:['tri_cols', 'tri_col', 'tri_dir', 'police', 'style_grist', 'aide_on', 'aide_delai', 'aide_taille', 'aide_fond', 'aide_coul'] };
 function dessiner() {
   const y = (modal.querySelector('.rg-corps') || {}).scrollTop || 0, av = avertOnglet();
