@@ -252,7 +252,6 @@
   .prog-l { margin:12px 0; } .prog-f { flex:none; border:0; background:none; padding:2px 4px; margin-left:4px; cursor:pointer; color:var(--muted); line-height:0; } .prog-f:hover, .prog-f.on { color:var(--accent); } .prog-t > span:first-child { flex:1; } .prog-t { display:flex; justify-content:space-between; gap:8px; font-size:13px; }
   .prog-b { height:10px; background:#eee; border-radius:0; overflow:hidden; margin-top:4px; } .prog-b i { display:block; height:100%; border-radius:0; }
   .prog-c { display:flex; gap:3px; margin-top:4px; } .prog-c i { flex:1; height:14px; border-radius:2px; max-width:28px; }
-  .prog-l.ens { padding-bottom:12px; border-bottom:1px solid var(--line); font-weight:700; }
   .cifi-popup .leaflet-popup-content { width:var(--larg-popup, 300px) !important; } .fiche .corps { max-height:var(--haut-popup, 260px); }
   #fiche-panel { width:min(var(--larg-fiche, 400px), 100%); }
   #legende, #legende button { font-size:var(--fs-legende, 13px); }
@@ -313,7 +312,7 @@
 <aside id="fiche-panel" aria-label="Fiche du point" aria-hidden="true"></aside>
 
 <script>
-const VERSION = '156';
+const VERSION = '157';
 const peutModifier = !/[?&]readonly=(1|true)/i.test(location.search);
 const FORMES = ['rond','goutte','carre','losange','triangle'], FORMES_LIB = { rond:'Rond', goutte:'Goutte', carre:'Carré', losange:'Losange', triangle:'Triangle' }, SYMBOLES = { rond:'●', carre:'■', losange:'◆', triangle:'▲' };
 const pastille = (f, c, t, bc, be, tail) => `<span class="sw" style="width:${tail + 4}px"><span class="pin f-${f}${sombre(c) ? ' sombre' : ''}" style="background:${c};${bc ? (be === 0 ? 'border:0;' : `border:${Math.max(1, Math.round((be ?? 3) * tail / 30))}px solid ${bc};`) : ''}width:${tail}px;height:${tail}px;font-size:${String(t || '').length > 2 ? Math.round(tail * 0.36) : Math.round(tail * 0.55)}px"><span>${esc(t || '')}</span></span></span>`;
@@ -336,6 +335,7 @@ const fonds = {
 };
 
 /* ================= OUTILS ================= */
+const urlSure = (u, defaut) => { try { return new URL(String(u || ''), location.href).protocol === 'https:' ? String(u) : defaut; } catch (e) { return defaut; } };   // une adresse de service saisie dans la configuration n'est utilisée que si elle est en https
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sansAccent = t => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const joli = k => String(k).replace(/_/g,' ').replace(/^./, c => c.toUpperCase());
@@ -620,7 +620,7 @@ haut.onAdd = () => {
     appliquerFiltres();
   });
   d.querySelector('#filtres').addEventListener('click', e => {   // filtre « oui » affiché comme bouton : un clic active ou désactive
-    if (e.target.closest('#flt-raz')) { Object.keys(filtreSel).forEach(c => delete filtreSel[c]); filtresParDefaut(); document.getElementById('filtres').innerHTML = filtresBloc(); appliquerFiltres(); return; }
+    if (e.target.closest('#flt-raz')) { Object.keys(filtreSel).forEach(c => delete filtreSel[c]); defAppliques.clear(); filtresParDefaut(); document.getElementById('filtres').innerHTML = filtresBloc(); appliquerFiltres(); return; }
     const eff = e.target.closest('.flt-eff');   // « Tout effacer » d'une liste déroulante
     if (eff) {   // « Tout sélectionner » coche les valeurs affichées (selon la recherche) ; « Tout effacer » décoche tout
       const det = eff.closest('details'), c = eff.dataset.c, tout = !!eff.dataset.tout;
@@ -854,6 +854,7 @@ function ordreValeurs(c, vs) {   // ordre des choix d'un filtre : celui des choi
     return alpha(a, b); });
 }
 const defAppliques = new Set();   // filtres « oui » cochés au départ, appliqués une seule fois (la personne peut ensuite les décocher)
+const filtresModifies = () => Object.keys(filtreSel).some(c => { const defaut = filtresDefs.some(f => f.c === c && f.type === 'oui' && f.def), v = filtreSel[c] || []; return defaut ? !(v.length === 1 && v[0] === '__oui__') : v.length > 0; }) || filtresDefs.some(f => f.type === 'oui' && f.def && !(filtreSel[f.c] || []).length);   // y a-t-il autre chose que les filtres cochés par défaut ? sinon le bouton « Réinitialiser » reste caché
 function filtresParDefaut() {   // sans « Tous », la première valeur d'une liste est sélectionnée
   filtresDefs.forEach(f => { if (f.type !== 'oui') return; if (!f.def) defAppliques.delete(f.c); else if (!defAppliques.has(f.c)) { defAppliques.add(f.c); filtreSel[f.c] = ['__oui__']; } });
   filtresDefs.forEach(f => { if (f.type === 'unique' && f.tous === false) { const v = valsDe(f.c); if (v.length && !(filtreSel[f.c] && filtreSel[f.c].length)) filtreSel[f.c] = [v[0]]; } });
@@ -885,7 +886,7 @@ function dansCommune(latlng) {
 }
 function appliquerFiltres() {
   let n = 0;
-  const raz = document.getElementById('flt-raz'); if (raz) raz.hidden = !Object.values(filtreSel).some(v => v && v.length);
+  const raz = document.getElementById('flt-raz'); if (raz) raz.hidden = !filtresModifies();
   for (const m of marqueurs.values()) {
     const d = m._cifi;
     const ok = !(d.style.regles.length ? d.style.regles.some(i => masques.has('r' + i)) : masques.has('r-1')) && correspondRech(d) && dansCommune(m.getLatLng()) && (!progFocus || (fmt(progFocus.c, d.vals[progFocus.c]) ?? '(vide)') === progFocus.v) && Object.entries(filtreSel).every(([c, v]) => {
@@ -920,7 +921,7 @@ const TAILLES = { p:'88%', g:'118%', tg:'140%' }, coul = c => /^#[0-9a-f]{6}$/i.
 const lignes = (l, px, ps) => `<dl${px ? ` style="font-size:${+px}px"` : ''}>${l.map(([k, v, x]) => { x = x || {}; ps = ps || {};
   const tl = TAILLES[x.ta] ? `font-size:${TAILLES[x.ta]};` : '', sd = tl + (coul(x.cn) ? `color:${coul(x.cn)};` : '') + (ps.n || ''), sv = tl + (coul(x.cw) ? `color:${coul(x.cw)};` : '') + (ps.v || ''),
     cn = [x.gn && 'b', x.gi && 'i'].filter(Boolean).join(' '), cv = [x.vg && 'b', x.vi && 'i'].filter(Boolean).join(' ');
-  const val = x.ref ? x.ref.ids.map((id, i) => `<a class="ref" href="#" data-t="${esc(x.ref.t)}" data-id="${id}" data-n="${esc(x.ref.noms[i])}">${esc(x.ref.noms[i])}<span class="ref-ico" aria-hidden="true">↗</span></a>`).join(', ') : esc(v);
+  const val = x.ref ? x.ref.ids.map((id, i) => `<a class="ref" href="#" data-t="${esc(x.ref.t)}" data-id="${esc(id)}" data-n="${esc(x.ref.noms[i])}">${esc(x.ref.noms[i])}<span class="ref-ico" aria-hidden="true">↗</span></a>`).join(', ') : esc(v);
   return `<dt${cn ? ` class="${cn}"` : ''}${sd ? ` style="${sd}"` : ''}>${esc(k)}</dt><dd${cv ? ` class="${cv}"` : ''}${sv ? ` style="${sv}"` : ''}>${x.gs && cssG(x.gs) ? `<span style="${cssG(x.gs)}">${val}</span>` : val}</dd>`; }).join('')}</dl>`;
 const champsDe = (liste, vals) => liste.map(x => [(x.nom || '').trim() || libel(x.c), caseG(tid, x.c, vals[x.c]) ?? fmt(x.c, vals[x.c]), { ...x, ref:refInfo(x.c, vals[x.c]), gs:gsOn() ? styleGrist(tid, x.c, vals[x.c], vals) : null }]).filter(a => a[1] !== null && a[1] !== '');   // une valeur vide (ou booléen faux) n'affiche pas la ligne
 const etiquette = d => d.style.cat >= 0 ? `<span class="niv" style="background:${d.style.couleur};color:${sombre(d.style.couleur) ? '#161616' : '#fff'}">${esc(nomRegle(cfg.regles[d.style.cat]))}</span>` : '';
@@ -1344,7 +1345,7 @@ async function itiChercherAdresse() {   // géocodage par la Géoplateforme (IGN
   if (iti.adr.q.length < 3) { iti.adr.msg = 'Saisissez au moins 3 caractères.'; itiDessiner(); return; }
   iti.adr.msg = 'Recherche…'; itiDessiner();
   try {
-    const r = await fetch(`${opt('geocode_url', 'https://data.geopf.fr/geocodage/search')}?q=${encodeURIComponent(iti.adr.q)}&limit=5`);
+    const r = await fetch(`${urlSure(opt('geocode_url', 'https://data.geopf.fr/geocodage/search'), 'https://data.geopf.fr/geocodage/search')}?q=${encodeURIComponent(iti.adr.q)}&limit=5`);
     if (!r.ok) throw new Error('HTTP ' + r.status);
     iti.adr.res = ((await r.json()).features || []).map(f => { const c = f.geometry && f.geometry.coordinates, p = f.properties || {}; return c && c.length > 1 ? { lat:+c[1], lng:+c[0], lib:String(p.label || p.fulltext || p.name || iti.adr.q) } : null; }).filter(x => x && isFinite(x.lat) && isFinite(x.lng));
     iti.adr.msg = iti.adr.res.length ? '' : 'Aucune adresse trouvée.';
@@ -1418,7 +1419,7 @@ function itiDessinerEnGardantLeFocus() {   // redessine le panneau sans interrom
 async function itiCalculer(auto) {   // auto : calcul en direct pendant la préparation (la carte ne bouge pas) ; sinon calcul final à la validation
   if (iti.ids.length + (iti.depart ? 1 : 0) + (iti.arrivee ? 1 : 0) < 2) { iti.msg = 'Il faut au moins 2 points : un départ, des étapes ou une arrivée.'; itiDessiner(); return; }
   const jeton = ++itiJeton; iti.msg = 'Calcul en cours…'; itiDessinerEnGardantLeFocus(); itiRoute.clearLayers();
-  const url = String(opt('iti_url', 'https://data.geopf.fr/navigation/itineraire')), res = String(opt('iti_resource', 'bdtopo-osrm'));
+  const url = urlSure(opt('iti_url', 'https://data.geopf.fr/navigation/itineraire'), 'https://data.geopf.fr/navigation/itineraire'), res = String(opt('iti_resource', 'bdtopo-osrm'));
   const pts = (iti.depart ? [iti.depart] : []).concat(iti.ids.map(ptDe)); if (iti.arrivee) pts.push(iti.arrivee); else if (iti.retour) pts.push(pts[0]);
   const legs = []; let td = 0, tt = 0, ko = 0;
   for (let i = 1; i < pts.length; i++) {
@@ -1973,24 +1974,9 @@ function ecrireEtConfirmer(delai) {   // écrit les réglages, puis attend que G
     Promise.resolve().then(() => grist.setOptions ? grist.setOptions(opts) : grist.setOption('cfg', cfg)).catch(() => fin(false));
   });
 }
-async function diagnostic() {   // ?diag=1 : mesure ce que Grist fait réellement ; aucun secret affiché (le jeton d'accès n'est jamais montré)
-  const rapport = [], pause = ms => new Promise(r => setTimeout(r, ms)), t0 = Date.now(), dt = () => ((Date.now() - t0) / 1000).toFixed(1) + ' s';
-  rapport.push('Diagnostic CIFI – version ' + VERSION + ' – ' + new Date().toLocaleString('fr-FR'));
-  const ts = 'diag-' + Date.now(); opts._maj = ts; opts.cfg = cfg; let echo = null; attente = { ts, ok: () => { if (echo === null) echo = dt(); }, fin() {} };
-  try { await grist.setOptions(opts); rapport.push('1. Écriture des réglages : acceptée par l’appel (rien ne prouve encore l’enregistrement)'); } catch (e) { rapport.push('1. Écriture des réglages : ERREUR ' + e.message); }
-  for (const d of [300, 700, 1500, 3000, 6000]) {
-    await pause(d);
-    try { const t = await grist.docApi.fetchTable('_grist_Views_section'), x = JSON.stringify(t); rapport.push(`2. Relecture du serveur à ${dt()} : ${(t.id || []).length} widget(s) lu(s) ; réglages précédents lisibles : ${x.includes('entetes') ? 'oui' : 'non'} ; nouveau marqueur : ${x.includes(ts) ? 'TROUVÉ' : 'absent'}`); if (x.includes(ts)) break; } catch (e) { rapport.push('2. Relecture du serveur : ERREUR ' + e.message); break; }
-  }
-  rapport.push('3. Écho de Grist vers le widget : ' + (echo === null ? 'aucun reçu' : 'reçu à ' + echo)); attente = null;
-  try { const tk = await grist.docApi.getAccessToken({ readOnly: true }); rapport.push('4. Jeton d’accès au document : obtenu'); try { const r = await fetch(tk.baseUrl + '/access', { headers: { Authorization: 'Bearer ' + tk.token } }); rapport.push('5. Liste des accès du document : HTTP ' + r.status + (r.status === 200 ? ' (réservé aux propriétaires : vous l’êtes)' : r.status === 403 ? ' (refusé : vous n’êtes pas propriétaire)' : '')); } catch (e) { rapport.push('5. Liste des accès du document : ERREUR ' + e.message); } } catch (e) { rapport.push('4. Jeton d’accès : ERREUR ' + e.message); }
-  const z = document.createElement('div'); z.style.cssText = 'position:fixed;inset:12px 12px auto 12px;z-index:3000;background:#fff;border:2px solid #000091;border-radius:10px;padding:12px;font:13px/1.5 system-ui;white-space:pre-wrap;box-shadow:0 8px 30px rgba(0,0,0,.35)';
-  z.textContent = rapport.join('\n') + '\n\n'; const f = document.createElement('button'); f.textContent = 'Fermer'; f.onclick = () => z.remove(); z.appendChild(f); document.body.appendChild(z); return rapport;
-}
 async function demanderConfig() {   // c'est Grist qui décide : le volet ne s'ouvre que si l'enregistrement est confirmé
   if (modal.classList.contains('ouvert')) { modal.classList.remove('reduit'); majCfgClasses(); return; }
   if (!optionsChargees) { bandeau('Les réglages se chargent : réessayez dans un instant.', 4000); return; }
-  if (/[?&]diag=1/.test(location.search)) { await diagnostic(); return; }
   if (!/[?&]config=force/.test(location.search) && !(await ecrireEtConfirmer())) {
     bandeau('La configuration est réservée aux personnes autorisées à modifier la structure du document : Grist n’a pas confirmé l’enregistrement. Propriétaire ? Ajoutez ?config=force à l’adresse du widget.', 12000); return;
   }
