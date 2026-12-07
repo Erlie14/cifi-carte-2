@@ -159,7 +159,7 @@
   .legend .sw { width:28px; display:flex; justify-content:center; } .legend .sw .pin { flex:none; border-width:2px; }
   details.regle { border:1px solid var(--line); border-radius:0; margin-top:10px; background:#fff; }
   details.regle > summary { display:flex; align-items:center; gap:8px; padding:8px 10px; cursor:pointer; list-style:none; }
-  details.regle > summary::-webkit-details-marker { display:none; }
+  details.regle > summary::-webkit-details-marker { display:none; } summary[data-dnd] { cursor:grab; } summary.depot { outline:2px solid var(--accent); outline-offset:-2px; }
   details.regle > summary::before { content:"▸"; color:var(--muted); } details.regle[open] > summary::before { content:"▾"; }
   .rg-nom { flex:1; font-weight:600; font-size:13px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .rg-btns { display:flex; gap:4px; } .rg-corps-r { padding:0 12px 12px; }
@@ -312,7 +312,7 @@
 <aside id="fiche-panel" aria-label="Fiche du point" aria-hidden="true"></aside>
 
 <script>
-const VERSION = '158';
+const VERSION = '160';
 const peutModifier = !/[?&]readonly=(1|true)/i.test(location.search);
 const FORMES = ['rond','goutte','carre','losange','triangle'], FORMES_LIB = { rond:'Rond', goutte:'Goutte', carre:'Carré', losange:'Losange', triangle:'Triangle' }, SYMBOLES = { rond:'●', carre:'■', losange:'◆', triangle:'▲' };
 const pastille = (f, c, t, bc, be, tail) => `<span class="sw" style="width:${tail + 4}px"><span class="pin f-${f}${sombre(c) ? ' sombre' : ''}" style="background:${c};${bc ? (be === 0 ? 'border:0;' : `border:${Math.max(1, Math.round((be ?? 3) * tail / 30))}px solid ${bc};`) : ''}width:${tail}px;height:${tail}px;font-size:${String(t || '').length > 2 ? Math.round(tail * 0.36) : Math.round(tail * 0.55)}px"><span>${esc(t || '')}</span></span></span>`;
@@ -852,7 +852,7 @@ function ordreValeurs(c, vs) {   // ordre des choix d'un filtre : celui des choi
     return alpha(a, b); });
 }
 const defAppliques = new Set();   // filtres « oui » cochés au départ, appliqués une seule fois (la personne peut ensuite les décocher)
-const filtresModifies = () => Object.keys(filtreSel).some(c => { const defaut = filtresDefs.some(f => f.c === c && f.type === 'oui' && f.def), v = filtreSel[c] || []; return defaut ? !(v.length === 1 && v[0] === '__oui__') : v.length > 0; }) || filtresDefs.some(f => f.type === 'oui' && f.def && !(filtreSel[f.c] || []).length);   // y a-t-il autre chose que les filtres cochés par défaut ? sinon le bouton « Réinitialiser » reste caché
+const filtresModifies = () => Object.keys(filtreSel).some(c => !filtresDefs.some(f => f.c === c && f.type === 'oui' && f.def) && (filtreSel[c] || []).length > 0);   // un filtre « oui » coché par défaut (coché ou non) ne compte jamais
 function filtresParDefaut() {   // sans « Tous », la première valeur d'une liste est sélectionnée
   filtresDefs.forEach(f => { if (f.type !== 'oui') return; if (!f.def) defAppliques.delete(f.c); else if (!defAppliques.has(f.c)) { defAppliques.add(f.c); filtreSel[f.c] = ['__oui__']; } });
   filtresDefs.forEach(f => { if (f.type === 'unique' && f.tous === false) { const v = valsDe(f.c); if (v.length && !(filtreSel[f.c] && filtreSel[f.c].length)) filtreSel[f.c] = [v[0]]; } });
@@ -1553,6 +1553,32 @@ const modal = document.createElement('div'); modal.id = 'reglages'; document.bod
 let onglet = 'points', minuteur, etatSauv = '';
 const listeDe = g => g === 'p' ? cfg.popup : g === 'i' ? cfg.itiCols : cfg.sections[+g].cols;
 const deplacer = (l, i, d) => { const j = i + d; if (j >= 0 && j < l.length) [l[i], l[j]] = [l[j], l[i]]; };
+const LISTES = [   // les listes modifiables de la configuration : où elle est, quel numéro d'élément, quelles actions la déplacent ou en retirent un (sure : retrait en deux clics)
+  { up:'up', down:'down', del:'del', l:b => listeDe(b.dataset.g), n:b => +b.dataset.i },
+  { up:'eh-sup', down:'eh-sdown', del:'eh-sdel', l:b => cfg.entetes[b.dataset.h].sous, n:b => +b.dataset.i },
+  { up:'sup', down:'sdown', del:'sdel', sure:1, l:() => cfg.sections, n:b => +b.dataset.g },
+  { up:'lc-up', down:'lc-down', del:'lc-del', l:b => cfg.sections[+b.dataset.g].lie.cols, n:b => +b.dataset.j },
+  { up:'tb-rup', down:'tb-rdown', del:'tb-rdel', sure:1, l:b => cfg.sections[+b.dataset.g].tab.rows, n:b => +b.dataset.k },
+  { up:'rup', down:'rdown', del:'rdel', sure:1, l:() => cfg.regles, n:b => +b.dataset.r },
+  { up:'fl-up', down:'fl-down', del:'fl-del', sure:1, l:() => cfg.filtres, n:b => +b.dataset.i },
+  { up:'ms-up', down:'ms-down', del:'ms-del', sure:1, l:() => cfg.messages, n:b => +b.dataset.i },
+  { up:'rc-up', down:'rc-down', del:'rc-del', l:() => cfg.recherche.cols, n:b => +b.dataset.i },
+  { up:'pi-up', down:'pi-down', del:'pi-del', sure:1, l:() => cfg.prog.inds, n:b => +b.dataset.i },
+  { up:'enc-up', down:'enc-down', del:'enc-del', l:() => cfg.encarts, n:b => +b.dataset.i },
+  { up:'en-el-up', down:'en-el-down', del:'en-el-del', l:b => cfg.encarts[+b.dataset.e.split(':')[0]].elts, n:b => cfg.encarts[+b.dataset.e.split(':')[0]].elts.indexOf(b.dataset.e.split(':')[1]) }
+];
+const listeDeBouton = b => { const L = LISTES.find(x => [x.up, x.down, x.del].includes(b.dataset.a)); if (!L) return null; const l = L.l(b), n = L.n(b); return n >= 0 && n < l.length ? { L, l, n } : null; };
+function actionListe(a, b, sure) {   // monter, descendre ou retirer : un même geste pour toutes les listes ; renvoie false si l'action n'en est pas une, null si le retrait attend sa confirmation
+  if (!LISTES.some(L => [L.up, L.down, L.del].includes(a))) return false;
+  const x = listeDeBouton({ dataset:{ ...b.dataset, a } }); if (!x) return true;
+  if (a === x.L.del) { if (x.L.sure && !sure()) return null; x.l.splice(x.n, 1); } else deplacer(x.l, x.n, a === x.L.up ? -1 : 1);
+  return true;
+}
+function deposerListe(source, cible) {   // glisser-déposer : l'élément prend la place de celui sur lequel on le lâche (même liste uniquement)
+  const A = listeDeBouton(source), B = listeDeBouton(cible); if (!A || !B || A.l !== B.l || A.n === B.n) return false;
+  A.l.splice(B.n, 0, A.l.splice(A.n, 1)[0]); return true;
+}
+const poigneeDe = s => [...s.querySelectorAll('button[data-a]')].find(x => LISTES.some(L => L.up === x.dataset.a));   // le bouton ▲ d'une ligne dit de quelle liste elle fait partie
 const selectHtml = (attrs, choix, val, vide) => `<select ${attrs}>${vide === undefined ? '' : `<option value="">${vide}</option>`}${choix.map(([v, t]) => `<option value="${v}"${v === val ? ' selected' : ''}>${t}</option>`).join('')}</select>`;   // liste déroulante : choix = [[valeur, texte]]
 const colsOpt = (cols, lib = libel) => cols.map(c => [esc(c), esc(lib(c))]);
 const selCol = (attrs, val, vide = 'Colonne…') => selectHtml(`${attrs} aria-label="Colonne"`, colsOpt(allCols), val, vide);
@@ -1561,6 +1587,7 @@ const btn = (a, att, t, lab) => `<button type="button" data-a="${a}" ${att}${lab
 
 const sl = (n, ch) => `<select data-o="${n}">${ch.map(c => `<option${opt(n, ch[0]) === c ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select>`;
 const optCase = (n, t) => `<div class="rg-l2"><label><input type="checkbox" data-o="${n}"${opt(n, true) !== false ? ' checked' : ''}> ${t}</label></div>`;
+const noteStyleGrist = '<p class="vide" style="font-size:12px;margin:0 0 4px">Les couleurs, dates et nombres définis dans Grist se reprennent pour tout le widget : réglage unique dans l’onglet Général.</p>';
 const optStyleGrist = () => `<label><input type="checkbox" data-o="style_grist"${opt('style_grist', false) === true ? ' checked' : ''}> Reprendre le style et le format des colonnes de Grist pour la table du widget (couleurs, gras, dates, nombres)</label>`;
 function blocFicheSections() {
   return blocEntete('fiche') + cfg.sections.map((sec, i) => { const G = `data-g="${i}"`, vide = sec.type === 'lie' ? (!sec.lie.table || !sec.lie.cle || !sec.lie.cols.some(x => x.c)) : sec.type === 'tableau' ? !sec.tab.rows.length : !sec.cols.length;
@@ -1686,7 +1713,12 @@ function blocElt(k) {   // réglages d’un élément : texte, icône, aide au s
       + (ELT_STYLES[k] || []).map(blocStyleTexte).join('');
     return corps;
 }
-const sectionElt = (k, titre) => { const c = blocElt(k); return c ? `<section><h3>${titre}</h3>${c}</section>` : ''; };
+const blocOu = k => {   // l'emplacement d'un élément se règle ici, dans son propre onglet (encart ou bouton de la barre), sans aller dans Encarts ni Barre de boutons
+  const enc = cfg.encarts.find(e => e.elts.includes(k)), bt = cfg.barre.boutons.find(x => x.id === k), val = bt && bt.on ? 'barre' : enc ? 'e:' + enc.id : '';
+  const choix = [['', 'Nulle part (masqué)'], ...cfg.encarts.map(e => ['e:' + e.id, 'Dans l’encart « ' + (e.titre || e.id) + ' »']), ...(bt ? [['barre', 'En bouton sur la carte (barre de boutons)']] : [])];
+  return `<label>Où s’affiche-t-il ? ${selectHtml(`data-a="ou" data-k="${k}"`, choix, val)}</label>`;
+};
+const sectionElt = (k, titre) => { const c = blocElt(k); return c ? `<section><h3>${titre}</h3>${blocOu(k)}${c}</section>` : ''; };
 function blocEncarts() {
   const place = new Set(cfg.encarts.flatMap(e => e.elts));
   const lignes = cfg.encarts.map((e, i) => {
@@ -1780,13 +1812,13 @@ function blocRecherche() {
     <label><input type="checkbox" data-o="sug_on"${opt('sug_on', true) !== false ? ' checked' : ''}> Proposer des suggestions pendant la frappe</label>
     <label>Nombre de suggestions <input type="number" min="3" max="20" data-o="sug_max" value="${+opt('sug_max', 8)}" style="width:64px"> · à partir de <input type="number" min="1" max="5" data-o="sug_min" value="${+opt('sug_min', 2)}" style="width:56px"> lettres</label>
     <label>Information sous le nom dans les suggestions ${selCol('data-a="rch" data-f="info"', R.info)}</label>
-    <p class="vide" style="font-size:12px;margin:6px 0 0">Avec plusieurs mots, tous doivent être trouvés. </p>${blocElt('q')}</section>`;
+    <p class="vide" style="font-size:12px;margin:6px 0 0">Avec plusieurs mots, tous doivent être trouvés. </p>${blocOu('q')}${blocElt('q')}</section>`;
 }
 function blocFiltres() {
-  return blocRecherche() + `<section><h3>Recherche de commune</h3>${blocElt('commune')}
+  return blocRecherche() + `<section><h3>Recherche de commune</h3>${blocOu('commune')}${blocElt('commune')}
     <label>Emplacement ${sl('pos_commune', POS_COMMUNE)}</label>
     ${optCase('commune_filtre', 'Ne garder que les points situés dans la commune')}${optCase('commune_contour', 'Tracer le contour de la commune sur la carte')}</section>
-    <section><h3>Titre des filtres</h3>${blocElt('filtres')}</section>
+    <section><h3>Titre des filtres</h3>${blocOu('filtres')}${blocElt('filtres')}</section>
     <section><h3>Présentation des filtres</h3>
     <label>Hauteur maximale des listes dépliées <input type="number" min="0" max="1500" data-o="liste_max" data-zero="1" value="${+opt('liste_max', 0) || ''}" placeholder="aucune limite" style="width:120px"> px</label>
     <label><input type="checkbox" data-o="filtres_titre_on"${opt('filtres_titre_on', true) !== false ? ' checked' : ''}> Afficher un titre pliable au-dessus des filtres</label>
@@ -1819,7 +1851,7 @@ function blocProg() {
     <p class="vide" style="font-size:12px;margin:0">Chaque indicateur lit une table de Grist : une barre par ligne, avec une valeur calculée dans Grist. Les barres ne suivent donc pas la recherche et les filtres de la carte.</p></section>
     <datalist id="prog-vues">${[...new Set(P.inds.map(x => x.vue).filter(Boolean))].map(v => `<option value="${esc(v)}">`).join('')}</datalist>
     ${P.inds.map((x, i) => { const A = `data-a="pi" data-i="${i}"`, colsT = x.tab ? colsOpt(colsDe(x.tab), c => libelT(x.tab, c)) : [], pct = !!(x.tab && x.cv && formatPct(x.tab, x.cv));
-      return rgd('pi', i, '', x.o, `<span class="rg-nom">${esc(x.nom || 'Indicateur ' + (i + 1))}</span>${warnInd(x) ? '<small class="res warn">⚠ à compléter</small>' : `<small class="res">${esc(joli(x.tab))}</small>`}<span class="rg-btns">${btn('pi-dup', `data-i="${i}"`, '⧉', 'Dupliquer l’indicateur')}${btn('pi-del', `data-i="${i}"`, '✕', 'Supprimer l’indicateur')}</span>`,
+      return rgd('pi', i, '', x.o, `<span class="rg-nom">${esc(x.nom || 'Indicateur ' + (i + 1))}</span>${warnInd(x) ? '<small class="res warn">⚠ à compléter</small>' : `<small class="res">${esc(joli(x.tab))}</small>`}<span class="rg-btns">${btn('pi-up', `data-i="${i}"`, '▲', 'Monter')}${btn('pi-down', `data-i="${i}"`, '▼', 'Descendre')}${btn('pi-dup', `data-i="${i}"`, '⧉', 'Dupliquer l’indicateur')}${btn('pi-del', `data-i="${i}"`, '✕', 'Supprimer l’indicateur')}</span>`,
       `<div class="rg-l2"><input type="text" ${A} data-f="nom" value="${esc(x.nom)}" placeholder="Nom de l’indicateur" aria-label="Nom de l’indicateur"></div>
       <label>Vue (bouton) <input type="text" list="prog-vues" ${A} data-f="vue" value="${esc(x.vue)}" placeholder="ex. Par administration" style="max-width:220px"></label>
       <label>Table <select ${A} data-f="tab" aria-label="Table"><option value="">Choisir une table…</option>${tablesDispo().map(y => `<option value="${esc(y)}"${y === x.tab ? ' selected' : ''}>${esc(joli(y))}</option>`).join('')}</select></label>
@@ -1898,13 +1930,20 @@ function blocIti() {
     <section><h3>Service de calcul</h3><label>Adresse du service de calcul d’itinéraire <input type="text" data-o="iti_url" value="${esc(opt('iti_url', 'https://data.geopf.fr/navigation/itineraire'))}"></label>
     <label>Ressource <input type="text" data-o="iti_resource" value="${esc(opt('iti_resource', 'bdtopo-osrm'))}"></label></section>`;
 }
+const blocTri = () => `<section><h3>Tri de la liste des points</h3>
+    <p class="vide" style="font-size:12px;margin:0">La liste est triée par nom. Choisissez le tri de départ parmi les colonnes cochées ci-dessous (« croissant » suit l’ordre des choix dans Grist pour une colonne de type Choix) ; aucune case cochée : pas de « Trier par ». Pour une colonne de type Choix, l’ordre des choix dans Grist est utilisé ; sinon l’ordre est alphabétique, numérique ou par date. Les valeurs vides sont à la fin.</p>
+    <div class="rg-l2"><label>Trier au départ par ${selectHtml('data-o="tri_col"', colsTri().map(c => [c, libel(c)]), colsTri().includes(opt('tri_col', '')) ? opt('tri_col', '') : '', libNom())}</label><label>Sens ${selectHtml('data-o="tri_dir"', [['asc', 'Croissant (A → Z, 0 → 9)'], ['desc', 'Décroissant (Z → A, 9 → 0)']], opt('tri_dir', 'asc'))}</label></div>
+    <div class="rg-sous">Colonnes proposées dans la liste « Trier par »</div>
+    <div class="rg-cols" style="max-height:180px;overflow:auto">${allCols.filter(c => c !== colNom()).map(c => `<label style="display:block"><input type="checkbox" data-a="trc" data-c="${esc(c)}"${colsTri().includes(c) ? ' checked' : ''}> ${esc(libel(c))}</label>`).join('')}</div>
+</section>`;   // tri de départ de la liste des points
 function blocPointsPlus() {   // regroupement, taille des points, liste des points
   return `<section><h3>Taille et regroupement</h3>
     <label>Taille des points <input type="number" min="16" max="48" data-o="taille" value="${+opt('taille', 30)}"> px</label>
     <label>Regroupement des points ${sl('regroupement', [MODE_PROCHES, MODE_AUCUN, MODE_CLASSIQUE])}</label>
     <label>Distance de regroupement (points plus proches que cette distance) <input type="number" min="5" max="5000" step="5" data-o="distance_m" value="${+opt('distance_m', 100)}"> m</label></section>
     ${sectionElt('liste', 'Liste des points : bouton')}
-    ${blocEtiquette('liste', 'Liste des points : pastille devant le nom')}`;
+    ${blocEtiquette('liste', 'Liste des points : pastille devant le nom')}
+    ${blocTri()}`;
 }
 function blocTailles(champs) { return `<section><h3>Tailles</h3>${champs.join('')}</section>`; }
 const champNb = (o, t, mn, mx, d, u) => `<label>${t} <input type="number" min="${mn}" max="${mx}" data-o="${o}" value="${+opt(o, d)}"> ${u || 'px'}</label>`;
@@ -1913,8 +1952,8 @@ function contenuOnglet() {
     <section><h3>Point sélectionné</h3><div class="rg-l2"><label>Signal autour du point ${selectHtml('data-o="sel_signal"', [['contour', 'Contour'], ['pulse', 'Signal pulsé'], ['both', 'Contour et signal pulsé']], opt('sel_signal', 'contour'))}</label><label>Couleur <input type="color" data-o="sel_couleur" value="${coul(opt('sel_couleur', '')) || '#000091'}" aria-label="Couleur du signal"></label></div></section>
     <section><h3>Règles d’affichage des points</h3><p class="vide" style="font-size:12px;margin:0 0 4px">Chaque règle applique un style (couleur, forme, bordure, contenu, bulle, signal pulsé) aux points qui remplissent toutes ses conditions. Pour la couleur, la forme et le contenu, la première règle qui en définit une l’emporte.</p>
     ${cfg.regles.map(carteRegle).join('')}<button type="button" class="rg-ajout" data-a="radd">+ Ajouter une règle</button></section>` + blocPointsPlus();
-  if (onglet === 'popup') return optStyleGrist() + optCase('pop_fiche', 'Afficher le bouton « Voir la fiche complète » dans le popup') + optCase('pop_iti', 'Afficher le bouton « ＋ Itinéraire » dans le popup') + blocEntete('popup') + `<section><h3>Colonnes du popup (clic sur un point)</h3>${blocListe('p')}</section>` + `<section><h3>Style du texte</h3><p class="vide" style="font-size:12px;margin:0 0 4px">S’applique à tous les champs du popup. « auto » = taille par défaut.</p>${blocStyleUnique('pn', 'Champ')}${blocStyleUnique('pv', 'Valeur')}</section>` + blocTailles([champNb('larg_popup', 'Largeur du popup', 220, 640, 300), champNb('haut_popup', 'Hauteur maximale du contenu', 120, 700, 260), champNb('larg_noms', 'Part de la largeur réservée aux noms des champs (popup et fiche)', 15, 70, 38, '%')]);
-  if (onglet === 'fiche') return optStyleGrist() + optCase('fiche_iti', 'Afficher le bouton « Ajouter à l’itinéraire » en bas de la fiche') + blocFicheSections() + `<section><h3>Style du texte des listes de colonnes</h3><p class="vide" style="font-size:12px;margin:0 0 4px">S’applique à toutes les sections de type « Liste de colonnes ». « auto » = taille par défaut.</p>${blocStyleUnique('fn', 'Champ')}${blocStyleUnique('fv', 'Valeur')}</section><section><h3>Ouverture</h3><label>Sections dépliées à l’ouverture ${sl('ouverture', ['Première section', 'Toutes', 'Aucune'])}</label></section>` + blocTailles([champNb('larg_fiche', 'Largeur de la fiche', 320, 760, 400), champNb('taille_fiche', 'Taille du texte', 10, 24, 14), champNb('larg_noms', 'Part de la largeur réservée aux noms des champs (popup et fiche)', 15, 70, 38, '%')]);
+  if (onglet === 'popup') return noteStyleGrist + optCase('pop_fiche', 'Afficher le bouton « Voir la fiche complète » dans le popup') + optCase('pop_iti', 'Afficher le bouton « ＋ Itinéraire » dans le popup') + blocEntete('popup') + `<section><h3>Colonnes du popup (clic sur un point)</h3>${blocListe('p')}</section>` + `<section><h3>Style du texte</h3><p class="vide" style="font-size:12px;margin:0 0 4px">S’applique à tous les champs du popup. « auto » = taille par défaut.</p>${blocStyleUnique('pn', 'Champ')}${blocStyleUnique('pv', 'Valeur')}</section>` + blocTailles([champNb('larg_popup', 'Largeur du popup', 220, 640, 300), champNb('haut_popup', 'Hauteur maximale du contenu', 120, 700, 260), champNb('larg_noms', 'Part de la largeur réservée aux noms des champs (popup et fiche)', 15, 70, 38, '%')]);
+  if (onglet === 'fiche') return noteStyleGrist + optCase('fiche_iti', 'Afficher le bouton « Ajouter à l’itinéraire » en bas de la fiche') + blocFicheSections() + `<section><h3>Style du texte des listes de colonnes</h3><p class="vide" style="font-size:12px;margin:0 0 4px">S’applique à toutes les sections de type « Liste de colonnes ». « auto » = taille par défaut.</p>${blocStyleUnique('fn', 'Champ')}${blocStyleUnique('fv', 'Valeur')}</section><section><h3>Ouverture</h3><label>Sections dépliées à l’ouverture ${sl('ouverture', ['Première section', 'Toutes', 'Aucune'])}</label></section>` + blocTailles([champNb('larg_fiche', 'Largeur de la fiche', 320, 760, 400), champNb('taille_fiche', 'Taille du texte', 10, 24, 14), champNb('larg_noms', 'Part de la largeur réservée aux noms des champs (popup et fiche)', 15, 70, 38, '%')]);
   if (onglet === 'legende') return blocLegende();
   if (onglet === 'iti') return blocIti();
   if (onglet === 'barre') return blocBarre();
@@ -1931,12 +1970,6 @@ function contenuOnglet() {
     ${optStyleGrist()}
     <label>Police d’écriture ${sl('police', Object.keys(POLICES))}</label>
     <p class="vide" style="font-size:12px;margin:0">Police utilisée pour tous les textes du widget.</p></section>
-    <section><h3>Tri de la liste des points</h3>
-    <p class="vide" style="font-size:12px;margin:0">La liste est triée par nom. Choisissez le tri de départ parmi les colonnes cochées ci-dessous (« croissant » suit l’ordre des choix dans Grist pour une colonne de type Choix) ; aucune case cochée : pas de « Trier par ». Pour une colonne de type Choix, l’ordre des choix dans Grist est utilisé ; sinon l’ordre est alphabétique, numérique ou par date. Les valeurs vides sont à la fin.</p>
-    <div class="rg-l2"><label>Trier au départ par ${selectHtml('data-o="tri_col"', colsTri().map(c => [c, libel(c)]), colsTri().includes(opt('tri_col', '')) ? opt('tri_col', '') : '', libNom())}</label><label>Sens ${selectHtml('data-o="tri_dir"', [['asc', 'Croissant (A → Z, 0 → 9)'], ['desc', 'Décroissant (Z → A, 9 → 0)']], opt('tri_dir', 'asc'))}</label></div>
-    <div class="rg-sous">Colonnes proposées dans la liste « Trier par »</div>
-    <div class="rg-cols" style="max-height:180px;overflow:auto">${allCols.filter(c => c !== colNom()).map(c => `<label style="display:block"><input type="checkbox" data-a="trc" data-c="${esc(c)}"${colsTri().includes(c) ? ' checked' : ''}> ${esc(libel(c))}</label>`).join('')}</div>
-</section>
     ${blocSauvegarde()}`;
 }
 const AIDES_ONGLET = {
@@ -1953,16 +1986,17 @@ const AIDES_ONGLET = {
   general:'Aides au survol, police, et export de la configuration. Les autres réglages se trouvent dans l’onglet de l’élément concerné.' }; const avertOnglet = () => ({ points: cfg.regles.filter(r => !regleActive(r)).length, filtres: cfg.filtres.filter(f => !f.c).length, prog: cfg.prog.inds.filter(warnInd).length, messages: cfg.messages.filter(m => m.actif && !m.texte.trim()).length, fiche: cfg.sections.filter(x => x.type === 'lie' ? (!x.lie.table || !x.lie.cle || !x.lie.cols.some(c => c.c)) : x.type === 'tableau' ? !x.tab.rows.length : !x.cols.length).length });
 function majCfgClasses() { const b = document.body; if (b && b.classList) b.classList.toggle('cfg-large', modal.classList.contains('ouvert') && !modal.classList.contains('reduit')); }
 const cleLib = ks => ks.map(k => (LIB[k] || [])[0]).filter(Boolean);   // réglages (hors cfg) remis à zéro par « Réinitialiser cet onglet »
-const CLES_ONGLET = { points:['taille', 'regroupement', 'distance_m', ...cleLib(['liste']), 'lib_liste2', 'ico_liste', 'ico_liste2', 'aide_liste', 'ouv_liste'], popup:['larg_popup', 'haut_popup', 'larg_noms', 'pn_taille', 'pn_fonte', 'pn_coul_on', 'pn_coul', 'pv_taille', 'pv_fonte', 'pv_coul_on', 'pv_coul'],
+const CLES_ONGLET = { points:['taille', 'regroupement', 'distance_m', 'tri_cols', 'tri_col', 'tri_dir', ...cleLib(['liste']), 'lib_liste2', 'ico_liste', 'ico_liste2', 'aide_liste', 'ouv_liste'], popup:['larg_popup', 'haut_popup', 'larg_noms', 'pn_taille', 'pn_fonte', 'pn_coul_on', 'pn_coul', 'pv_taille', 'pv_fonte', 'pv_coul_on', 'pv_coul'],
   fiche:['larg_fiche', 'taille_fiche', 'larg_noms', 'ouverture', 'fn_taille', 'fn_fonte', 'fn_coul_on', 'fn_coul', 'fv_taille', 'fv_fonte', 'fv_coul_on', 'fv_coul'], filtres:['pos_commune', 'commune_filtre', 'commune_contour', 'liste_max', 'sug_on', 'sug_max', 'sug_min', ...cleLib(['q', 'filtres', 'commune']), 'ico_filtres', 'aide_q', 'aide_filtres'],
   legende:['taille_legende', 'larg_pop_leg', 'haut_pop_leg', ...cleLib(['legende']), 'ico_legende', 'aide_legende', 'ouv_legende'], iti:['iti_lib_dep', 'iti_lib_arr', 'iti_ph', 'iti_niveau', 'iti_col', 'iti_lib_opt1', 'iti_lib_opt2', 'iti_lib_opt', 'iti_lib_tous', 'iti_risque', 'iti_lib_valider', 'iti_lib_exp1', 'iti_lib_exp2', 'iti_url', 'iti_resource', 'iti_titre', 'iti_avert', 'iti_avert_pied', ...cleLib(['iti']), 'ico_iti', 'aide_iti'],
-  prog:[...cleLib(['prog']), 'ico_prog', 'aide_prog', 'prog_titre'], general:['tri_cols', 'tri_col', 'tri_dir', 'police', 'style_grist', 'aide_on', 'aide_delai', 'aide_taille', 'aide_fond', 'aide_coul'] };
+  prog:[...cleLib(['prog']), 'ico_prog', 'aide_prog', 'prog_titre'], general:['police', 'style_grist', 'aide_on', 'aide_delai', 'aide_taille', 'aide_fond', 'aide_coul'] };
 function dessiner() {
   const y = (modal.querySelector('.rg-corps') || {}).scrollTop || 0, av = avertOnglet();
   modal.innerHTML = `<div class="rg-onglet-reduit"><button type="button" data-a="reduire" aria-label="Rouvrir la configuration">⚙ Réglages ▸</button></div><div class="rg-boite" role="dialog" aria-label="Configurer le widget"><div class="rg-tete"><h2>Configurer le widget <small class="rg-ver">version ${VERSION}</small></h2><span id="rg-etat" class="rg-etat">${esc(etatSauv)}</span>${btn('reduire', '', '◂ Réduire', 'Réduire le volet pour voir toute la carte')}${btn('fermer', '', 'Fermer')}</div>
     <div class="rg-onglets" role="tablist">${[['points', 'Points'], ['popup', 'Popup'], ['fiche', 'Fiche'], ['filtres', 'Filtres'], ['legende', 'Légende'], ['encarts', 'Encarts'], ['messages', 'Messages'], ['prog', 'Progression'], ['iti', 'Itinéraire'], ['barre', 'Barre de boutons'], ['general', 'Général']].map(([k, t]) => `<button type="button" role="tab" data-a="onglet" data-t="${k}" aria-pressed="${onglet === k}" aria-selected="${onglet === k}">${t}${av[k] ? ` <span class="warn" title="Réglages incomplets">⚠ ${av[k]}</span>` : ''}</button>`).join('')}</div>
     <div class="rg-corps">${erreurAcces ? `<p style="color:#e1000f;font-size:13px">Impossible de lire toutes les colonnes : vérifiez que le widget est en « Accès complet » dans le panneau de droite de Grist.</p>` : ''}${picker ? blocPicker() : (AIDES_ONGLET[onglet] ? `<p class="rg-aide">${AIDES_ONGLET[onglet]}</p>` : '') + contenuOnglet() + `<div class="rg-pied-onglet"><button type="button" data-a="reset" class="rg-danger">Réinitialiser cet onglet</button></div>`}</div></div>`;
   modal.querySelector('.rg-corps').scrollTop = y;
+  modal.querySelectorAll('summary').forEach(x => { if (poigneeDe(x)) { x.draggable = true; x.dataset.dnd = '1'; x.title = 'Glisser pour changer l’ordre'; } });
 }
 function fermerReglages() { modal.classList.remove('ouvert'); picker = null; majCfgClasses(); msgSig = ''; planifierMessages(); }
 function bandeau(texte, duree) {   // petit message d'information sur la carte (refus d'accès, etc.)
@@ -2003,6 +2037,7 @@ modal.addEventListener('click', e => {
     b.dataset.arme = '1'; b.dataset.txt = b.textContent; b.textContent = 'Confirmer ?'; b.classList.add('danger');
     setTimeout(() => { delete b.dataset.arme; b.textContent = b.dataset.txt; b.classList.remove('danger'); }, 3000); return false;
   };
+  const fait = actionListe(a, b, sure); if (fait === null) return; if (fait) { sauver(); return; }
   switch (a) {
     case 'fermer': fermerReglages(); return;
     case 'reduire': modal.classList.toggle('reduit'); majCfgClasses(); return;
@@ -2021,52 +2056,28 @@ modal.addEventListener('click', e => {
       Object.keys(opts).filter(x => (CLES_ONGLET[o] || []).includes(x)).forEach(x => { delete opts[x]; });
       break; }
     case 'onglet': onglet = b.dataset.t; menuOuvert = null; dessiner(); return;
-    case 'up': case 'down': deplacer(listeDe(g), i, a === 'up' ? -1 : 1); break;
-    case 'del': listeDe(g).splice(i, 1); break;
     case 'eh-sadd': cfg.entetes[b.dataset.h].sous.push(''); break;
-    case 'eh-sdel': cfg.entetes[b.dataset.h].sous.splice(+b.dataset.i, 1); break;
-    case 'eh-sup': case 'eh-sdown': deplacer(cfg.entetes[b.dataset.h].sous, +b.dataset.i, a === 'eh-sup' ? -1 : 1); break;
-    case 'sup': case 'sdown': deplacer(cfg.sections, +g, a === 'sup' ? -1 : 1); break;
-    case 'sdel': if (!sure()) return; cfg.sections.splice(+g, 1); break;
     case 'sadd': cfg.sections.push(nSec({ nom:'Nouvelle section' })); break;
     case 'lc-add': { const l = cfg.sections[+g].lie.cols; l.push({ c:'', nom:'' }); elOuverts.add(`lc:${g}:${l.length - 1}`); break; }
-    case 'lc-del': cfg.sections[+g].lie.cols.splice(+b.dataset.j, 1); break;
-    case 'lc-up': case 'lc-down': deplacer(cfg.sections[+g].lie.cols, +b.dataset.j, a === 'lc-up' ? -1 : 1); break;
     case 'tb-hadd': { const T = cfg.sections[+g].tab; T.heads.push('Colonne ' + (T.heads.length + 1)); T.rows.forEach(r => r.cells.push({ c:'', v:'' })); break; }
     case 'tb-hdel': { const T = cfg.sections[+g].tab, j = +b.dataset.j; T.heads.splice(j, 1); T.rows.forEach(r => r.cells.splice(j, 1)); break; }
     case 'tb-radd': { const T = cfg.sections[+g].tab; T.rows.push({ cells:T.heads.map(() => ({ c:'', v:'' })) }); break; }
-    case 'tb-rdel': if (!sure()) return; cfg.sections[+g].tab.rows.splice(k, 1); break;
-    case 'tb-rup': case 'tb-rdown': deplacer(cfg.sections[+g].tab.rows, k, a === 'tb-rup' ? -1 : 1); break;
     case 'tb-rdup': { const R = cfg.sections[+g].tab.rows; R.splice(k + 1, 0, JSON.parse(JSON.stringify(R[k]))); break; }
     case 'radd': cfg.regles.push(nRegle({ o:true, si:[{ c:'', op:'=', v:'' }], couleur:'#e1000f' })); break;
-    case 'rup': case 'rdown': deplacer(cfg.regles, r, a === 'rup' ? -1 : 1); break;
-    case 'rdel': if (!sure()) return; cfg.regles.splice(r, 1); break;
     case 'cadd': cfg.regles[r].si.push({ c:'', op:'=', v:'' }); break;
     case 'cdel': cfg.regles[r].si.splice(k, 1); break;
     case 'fl-add': cfg.filtres.push(nFiltre({})); break;
-    case 'fl-up': case 'fl-down': deplacer(cfg.filtres, i, a === 'fl-up' ? -1 : 1); break;
-    case 'fl-del': if (!sure()) return; cfg.filtres.splice(i, 1); break;
     case 'ms-add': cfg.messages.push(nMsg({ texte:'Nouveau message', actif:true })); break;
-    case 'ms-up': case 'ms-down': deplacer(cfg.messages, i, a === 'ms-up' ? -1 : 1); break;
-    case 'ms-del': if (!sure()) return; cfg.messages.splice(i, 1); break;
     case 'ms-prev': afficherMessage(i); return;
     case 'rc-add': cfg.recherche.cols.push({ c:'', nom:'' }); break;
-    case 'rc-up': case 'rc-down': deplacer(cfg.recherche.cols, i, a === 'rc-up' ? -1 : 1); break;
-    case 'rc-del': cfg.recherche.cols.splice(i, 1); break;
     case 'pp-add': { const X = cfg.prog.inds[i], l = X.paliers[X.paliers.length - 1]; X.paliers.push({ de:Math.min(1000, l.de + 10), couleur:'#2a9d8f' }); break; }
     case 'pp-del': { const X = cfg.prog.inds[i]; if (X.paliers.length > 1) X.paliers.splice(+b.dataset.j, 1); break; }
     case 'pi-add': cfg.prog.inds.push(nInd({ nom:'Nouvel indicateur' })); break;
     case 'pi-dup': { const c = JSON.parse(JSON.stringify(cfg.prog.inds[i])); c.nom = (c.nom || 'Indicateur') + ' (copie)'; c.o = true; cfg.prog.inds.splice(i + 1, 0, nInd(c)); break; }
-    case 'pi-del': if (!sure()) return; cfg.prog.inds.splice(i, 1); break;
     case 'bb-up': case 'bb-down': { const l = cfg.barre.boutons, vis = l.filter(x => x.on), p = vis.findIndex(x => x.id === b.dataset.e), q = vis[p + (a === 'bb-up' ? -1 : 1)]; if (p >= 0 && q) { const i2 = l.findIndex(x => x.id === b.dataset.e), j2 = l.indexOf(q); [l[i2], l[j2]] = [l[j2], l[i2]]; } break; }
     case 'enc-add': { let n = cfg.encarts.length + 1; while (cfg.encarts.some(x => x.id === 'e' + n)) n++; cfg.encarts.push(nEncart({ id:'e' + n, titre:'Nouvel encart' }, n)); break; }
-    case 'enc-del': cfg.encarts.splice(+b.dataset.i, 1); break;
-    case 'enc-up': case 'enc-down': { const L = cfg.encarts, i = +b.dataset.i, j = i + (a === 'enc-up' ? -1 : 1); if (L[j]) [L[i], L[j]] = [L[j], L[i]]; break; }
-    case 'en-el-add': case 'en-el-del': case 'en-el-up': case 'en-el-down': {   // éléments d'un encart (data-e = « n° de l'encart:élément »)
-      const [i, k] = b.dataset.e.split(':'), E = cfg.encarts[+i], L = E.elts, p = L.indexOf(k), q = p + (a === 'en-el-up' ? -1 : 1);
-      if (a === 'en-el-add') { cfg.encarts.forEach(x => { x.elts = x.elts.filter(y => y !== k); }); E.elts.push(k); menuOuvert = null; }
-      else if (a === 'en-el-del') E.elts = L.filter(y => y !== k); else if (L[q]) [L[p], L[q]] = [L[q], L[p]];
-      break; }
+    case 'en-el-add': { const [i, k] = b.dataset.e.split(':'), E = cfg.encarts[+i];   // ajouter un élément à un encart (data-e = « n° de l'encart:élément »), en le retirant de l'encart où il était
+      cfg.encarts.forEach(x => { x.elts = x.elts.filter(y => y !== k); }); E.elts.push(k); menuOuvert = null; break; }
     case 'menu': menuOuvert = menuOuvert === b.dataset.m ? null : b.dataset.m; dessiner(); return;
     case 'bb-del': { const x = cfg.barre.boutons.find(y => y.id === b.dataset.e); if (x) x.on = false; break; }
     case 'bb-add': { const x = cfg.barre.boutons.find(y => y.id === b.dataset.e); if (x) x.on = true; menuOuvert = null; break; }
@@ -2074,6 +2085,11 @@ modal.addEventListener('click', e => {
   }
   sauver();
 });
+let cfgGlisse = null;   // glisser-déposer des lignes de la configuration (le bouton ▲ de la ligne dit de quelle liste il s'agit)
+modal.addEventListener('dragstart', e => { const s = e.target.closest && e.target.closest('summary[data-dnd]'); cfgGlisse = s ? poigneeDe(s) : null; if (cfgGlisse && e.dataTransfer) { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', 'cifi'); } });
+modal.addEventListener('dragover', e => { const s = cfgGlisse && e.target.closest && e.target.closest('summary[data-dnd]'), c = s && poigneeDe(s); modal.querySelectorAll('summary.depot').forEach(x => x.classList.remove('depot')); if (c && c !== cfgGlisse && (listeDeBouton(c) || {}).l === (listeDeBouton(cfgGlisse) || {}).l) { e.preventDefault(); s.classList.add('depot'); } });
+modal.addEventListener('drop', e => { const s = cfgGlisse && e.target.closest && e.target.closest('summary[data-dnd]'), c = s && poigneeDe(s); e.preventDefault(); const ok = c && deposerListe(cfgGlisse, c); cfgGlisse = null; if (ok) sauver(); else dessiner(); });
+modal.addEventListener('dragend', () => { cfgGlisse = null; modal.querySelectorAll('summary.depot').forEach(x => x.classList.remove('depot')); });
 modal.addEventListener('change', e => {
   const t = e.target;
   if (t.dataset.o) {
@@ -2125,6 +2141,7 @@ modal.addEventListener('change', e => {
     case 'rcr': { const X = cfg.recherche.cols[+t.dataset.i]; if (X) X[t.dataset.f] = t.value; break; }
     case 'fl': { const F = cfg.filtres[+t.dataset.i], f = t.dataset.f; if (F) { if (f === 'fond-on') F.fond = t.checked ? '#fff3bf' : ''; else if (f === 'coul-on') F.coul = t.checked ? '#161616' : ''; else if (f === 'fonte') { F.gras = t.value.includes('g'); F.ital = t.value.includes('i'); } else if (f === 'bouton') F.bouton = t.value === '1'; else if (t.type === 'checkbox') F[f] = t.checked; else F[f] = t.value; } break; }
     case 'st': { const X = cfg.styles[t.dataset.sk], f = t.dataset.f; if (f === 'coul-on') X.coul = t.checked ? '#161616' : ''; else if (f === 'fond-on') X.fond = t.checked ? '#e8eef7' : ''; else if (f === 'taille') X.taille = Math.max(0, Math.min(40, +t.value || 0)); else if (f === 'fonte') { X.gras = t.value.includes('g'); X.ital = t.value.includes('i'); } else if (t.type === 'checkbox') X[f] = t.checked; else X[f] = t.value; break; }
+    case 'ou': { const k = t.dataset.k, v = t.value; cfg.encarts.forEach(e => { e.elts = e.elts.filter(y => y !== k); }); const bt = cfg.barre.boutons.find(x => x.id === k); if (bt) bt.on = v === 'barre'; const e = v.startsWith('e:') && cfg.encarts.find(x => 'e:' + x.id === v); if (e) e.elts.push(k); break; }
     case 'pg': { cfg.prog[t.dataset.f] = t.type === 'checkbox' ? t.checked : t.value; break; }
     case 'trc': { const s = new Set(colsTri()); if (t.checked) s.add(t.dataset.c); else s.delete(t.dataset.c); opts.tri_cols = [...s].join(','); triU = null; break; }
     case 'pi': { const X = cfg.prog.inds[+t.dataset.i], f = t.dataset.f; if (X) { if (f === 'legPal' || f === 'reste' || f === 'leg' || f === 'etiq') X[f] = t.checked; else X[f] = t.value; } break; }
@@ -2151,7 +2168,7 @@ modal.addEventListener('change', e => {
     case 'cv': R.si[k].v = t.value; break;
     default: return;
   }
-  sauver(['add', 'rc-on', 'rf-on', 'rct', 'cc', 'co', 'cn-on', 'cw-on', 'rbt', 'rbs', 'rbn', 'rpu-on', 'eh-txt-on', 'rd-on'].includes(a) || (a === 'eh' && t.dataset.f === 'fond') || (a === 'et' && ['couleur', 'contenu', 'bord'].includes(t.dataset.f)) || (a === 'pi' && ['forme', 'reste', 'grp', 'val'].includes(t.dataset.f)) || (a === 'pc' && t.dataset.f === 'op') || (a === 'fl' && ['type', 'tous', 'fond-on', 'coul-on'].includes(t.dataset.f)) || (a === 'st' && /-on$/.test(t.dataset.f)) || ((a === 'lie' || a === 'tb') && /-on$/.test(t.dataset.f)) || (a === 'ms' && ['style', 'rep'].includes(t.dataset.f)) || a === 'sec-type' || a === 'tb-h' || (a === 'lie' && ['table', 'mode', 'afficherVide', 'grp'].includes(t.dataset.f)) || (a === 'tb-c' && t.dataset.f === 'c'));
+  sauver(['ou', 'add', 'rc-on', 'rf-on', 'rct', 'cc', 'co', 'cn-on', 'cw-on', 'rbt', 'rbs', 'rbn', 'rpu-on', 'eh-txt-on', 'rd-on'].includes(a) || (a === 'eh' && t.dataset.f === 'fond') || (a === 'et' && ['couleur', 'contenu', 'bord'].includes(t.dataset.f)) || (a === 'pi' && ['forme', 'reste', 'grp', 'val'].includes(t.dataset.f)) || (a === 'pc' && t.dataset.f === 'op') || (a === 'fl' && ['type', 'tous', 'fond-on', 'coul-on'].includes(t.dataset.f)) || (a === 'st' && /-on$/.test(t.dataset.f)) || ((a === 'lie' || a === 'tb') && /-on$/.test(t.dataset.f)) || (a === 'ms' && ['style', 'rep'].includes(t.dataset.f)) || a === 'sec-type' || a === 'tb-h' || (a === 'lie' && ['table', 'mode', 'afficherVide', 'grp'].includes(t.dataset.f)) || (a === 'tb-c' && t.dataset.f === 'c'));
 });
 modal.addEventListener('input', e => { const t = e.target; if (t.dataset && t.dataset.a === 'pk-q' && picker) { picker.q = t.value; const q = sansAccent(t.value); modal.querySelectorAll('.pk-item').forEach(x => { x.style.display = !q || x.dataset.lib.includes(q) ? '' : 'none'; }); } });
 modal.addEventListener('toggle', e => { const d = e.target; if (!d.matches || !d.matches('details.gen')) return; if (d.dataset.ok === 'el') { if (d.open) elOuverts.add(d.dataset.e); else elOuverts.delete(d.dataset.e); return; } const i = +d.dataset.i, k = d.dataset.ok, o = k === 'col' ? listeDe(d.dataset.g)[i] : k === 'sec' ? cfg.sections[i] : k === 'fl' ? cfg.filtres[i] : k === 'ms' ? cfg.messages[i] : k === 'pi' ? cfg.prog.inds[i] : null; if (o) o.o = d.open; }, true);
