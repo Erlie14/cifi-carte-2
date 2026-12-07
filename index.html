@@ -314,7 +314,7 @@
 <aside id="fiche-panel" aria-label="Fiche du point" aria-hidden="true"></aside>
 
 <script>
-const VERSION = '149';
+const VERSION = '150';
 const peutModifier = !/[?&]readonly=(1|true)/i.test(location.search);
 const FORMES = ['rond','goutte','carre','losange','triangle'], FORMES_LIB = { rond:'Rond', goutte:'Goutte', carre:'Carré', losange:'Losange', triangle:'Triangle' }, SYMBOLES = { rond:'●', carre:'■', losange:'◆', triangle:'▲' };
 const pastille = (f, c, t, bc, be, tail) => `<span class="sw" style="width:${tail + 4}px"><span class="pin f-${f}${sombre(c) ? ' sombre' : ''}" style="background:${c};${bc ? (be === 0 ? 'border:0;' : `border:${Math.max(1, Math.round((be ?? 3) * tail / 30))}px solid ${bc};`) : ''}width:${tail}px;height:${tail}px;font-size:${String(t || '').length > 2 ? Math.round(tail * 0.36) : Math.round(tail * 0.55)}px"><span>${esc(t || '')}</span></span></span>`;
@@ -423,7 +423,7 @@ const nInd = i => {
   let pal = Array.isArray(i.paliers) && i.paliers.length ? i.paliers.map(p => ({ de:Math.max(0, Math.min(1000, +p.de || 0)), couleur:hex(p.couleur) || '#2a9d8f' }))
     : [{ de:0, couleur:'#e1000f' }, { de:Math.max(0, Math.min(200, +i.orange || 50)), couleur:'#f4821f' }, { de:Math.max(0, Math.min(200, +i.vert || 80)), couleur:'#2a9d8f' }];   // anciens réglages : seuils orange et vert
   pal.sort((a, b) => a.de - b.de); pal[0].de = 0;
-  return { o:i.o === true, nom:String(i.nom || ''), grp:String(i.grp || ''), grp2:String(i.grp2 || ''), tab:String(i.tab || ''), cn:String(i.cn || ''), cv:String(i.cv || ''), tab2:String(i.tab2 || ''), cn2:String(i.cn2 || ''), cv2:String(i.cv2 || ''), frac:i.frac === true, mode:['ratio', 'part', 'compte', 'somme', 'moyenne', 'table'].includes(i.mode) ? i.mode : 'ratio', num:String(i.num || i.fait || ''), den:String(i.den || i.att || ''), col:String(i.col || ''),
+  return { o:i.o === true, nom:String(i.nom || ''), grp:String(i.grp || ''), vue:String(i.vue || ''), tab:String(i.tab || ''), cn:String(i.cn || ''), cv:String(i.cv || ''), frac:i.frac === true, mode:['ratio', 'part', 'compte', 'somme', 'moyenne', 'table'].includes(i.mode) ? i.mode : 'ratio', num:String(i.num || i.fait || ''), den:String(i.den || i.att || ''), col:String(i.col || ''),
     masq:i.masq !== false, masqVide:i.masqVide !== false, masqZero:i.masqZero === true, total:i.total !== false, legPal:i.legPal !== false, texte:String(i.texte || ''), forme:i.forme === 'carres' ? 'carres' : 'barre', nb:Math.max(2, Math.min(20, Math.round(+i.nb) || 10)), reste:i.reste === true, couleurReste:hex(i.couleurReste) || '#e1000f', libOk:String(i.libOk || ''), libReste:String(i.libReste || ''), cond:nCond(i.cond), base:nCond(i.base), unite:String(i.unite || ''), couleur:hex(i.couleur) || '#000091', paliers:pal };
 };
 const nProg = p => { p = p || {}; return { inds:(p.inds || []).map(nInd), tri:['nom', 'asc', 'desc'].includes(p.tri) ? p.tri : 'nom', suivre:p.suivre !== false, clic:p.clic !== false }; };
@@ -961,7 +961,7 @@ const fmtDate = (ms, f) => { const d = new Date(ms), p = n => String(n).padStart
 const fmtNum = (v, wo) => { try { const o = wo.numMode === 'currency' ? { style:'currency', currency:wo.currency || 'EUR' } : wo.numMode === 'percent' ? { style:'percent' } : {}; if (wo.decimals != null) o.minimumFractionDigits = wo.decimals; if (wo.maxDecimals != null) o.maximumFractionDigits = wo.maxDecimals; return v.toLocaleString('fr-FR', o); } catch (e) { return null; } };
 const refEchec = {};   // tables liées illisibles : motif renvoyé par Grist
 const nk = v => { const t = String(v ?? '').trim(), c = t.replace(/\s+/g, ''); return /^\d+$/.test(c) ? c.replace(/^0+(?=\d)/, '') : t; };   // identifiants numériques : espaces et zéros initiaux ignorés
-const tablesLiees = () => [...new Set(cfg.sections.filter(x => x.type === 'lie' && x.lie.table).map(x => x.lie.table).concat(cfg.prog.inds.filter(x => x.mode === 'table').flatMap(x => [x.tab, x.tab2]).filter(Boolean)))];   // tableaux liés de la fiche et tables lues par les indicateurs
+const tablesLiees = () => [...new Set(cfg.sections.filter(x => x.type === 'lie' && x.lie.table).map(x => x.lie.table).concat(cfg.prog.inds.filter(x => x.mode === 'table').map(x => x.tab).filter(Boolean)))];   // tableaux liés de la fiche et tables lues par les indicateurs
 const libelT = (tn, c) => (labelsT[tn] || {})[c] || joli(c);
 const colsDe = tn => Object.keys(labelsT[tn] || {}).filter(c => c !== 'id' && c !== 'manualSort' && !c.startsWith('gristHelper_'));
 const tablesDispo = () => Object.keys(labelsT).filter(t => t !== tid && !t.startsWith('_'));
@@ -1258,9 +1258,9 @@ function fermerProg() { if (voletAction === 'prog') { voletAction = null; majFle
 const nbFr = n => Number(n).toLocaleString('fr-FR', { maximumFractionDigits:2 });
 const warnInd = x => x.mode === 'table' ? (!x.tab || !x.cn || !x.cv) : x.mode === 'ratio' ? (!x.num || !x.den) : x.mode === 'part' ? !x.cond.c : (x.mode === 'somme' || x.mode === 'moyenne') ? !x.col : false;
 const progFerme = new Set();   // indicateurs repliés par la personne
-let progNiv = 0;   // 0 = regroupement habituel, 1 = niveau plus fin (colonne « Niveau plus fin » de chaque indicateur)
+let progVue = '';   // vue affichée : les indicateurs portant ce nom de vue (les indicateurs sans vue sont dans toutes)
 function progBloc(I, P) {
-  const gc = progNiv === 1 && I.grp2 ? I.grp2 : I.grp, fin = progNiv === 1 && I.tab2, tT = fin ? I.tab2 : I.tab, cN = fin ? I.cn2 : I.cn, cV = fin ? I.cv2 : I.cv;   // mode « table » : table, colonne du nom et colonne du pourcentage (niveau plus fin : la seconde)
+  const gc = I.grp, tT = I.tab, cN = I.cn, cV = I.cv;   // mode « table » : table, colonne du nom et colonne du pourcentage
   if (I.mode === 'table') { rafraichirLiees(); if (!refTabs[tT]) return { gc, sv:'', html:`<p class="vide">${refEchec[tT] ? 'Impossible de lire la table « ' + esc(joli(tT)) + ' » : ' + esc(refEchec[tT]) : 'Chargement…'}</p>` }; }
   const lignes = P.suivre ? [...marqueurs.values()].filter(m => cluster.hasLayer(m)).map(m => m._cifi.vals) : (donnees.size ? [...donnees.values()] : [...marqueurs.values()].map(m => m._cifi.vals));
   const ok = (k, v) => !k.c || test(k, v), pctMode = I.mode === 'ratio' || I.mode === 'part' || I.mode === 'table';
@@ -1296,15 +1296,17 @@ function progDessiner() {
   if (!P.inds.length || P.inds.every(warnInd)) { progPanel.innerHTML = tete + '<div class="fp-corps"><p class="vide">Aucun indicateur complet. Ouvrez « Configurer le widget », onglet Progression, et choisissez le mode de calcul et ses colonnes.</p></div>'; return; }
   const blocs = P.inds.map(I => warnInd(I) ? { gc:'', html:'<p class="vide">Indicateur incomplet : choisissez son mode de calcul et ses colonnes dans la configuration.</p>' } : progBloc(I, P));
   const prem = blocs.find(x => x.sv); if (sv && prem) sv.innerHTML = prem.sv;   // encart « Suivi » : le total du premier indicateur, en une barre
-  const niv = P.inds.some(x => x.grp2 || x.tab2) ? `<div class="prog-niv" role="group" aria-label="Niveau de regroupement">${[0, 1].map(n => `<button type="button" data-p="niv${n}" class="iti-btn2${progNiv === n ? ' on' : ''}" aria-pressed="${progNiv === n}">${esc(opt('prog_niv' + (n + 1), n ? 'Niveau détaillé' : 'Niveau général'))}</button>`).join('')}</div>` : '';
+  const vues = [...new Set(P.inds.map(I => I.vue).filter(Boolean))], vue = vues.includes(progVue) ? progVue : vues[0] || '';
+  const vis = P.inds.map((I, k) => k).filter(k => vues.length < 2 || !P.inds[k].vue || P.inds[k].vue === vue);
+  const niv = vues.length > 1 ? `<div class="prog-niv" role="group" aria-label="Vue">${vues.map((v, n) => `<button type="button" data-p="vue" data-v="${n}" class="iti-btn2${v === vue ? ' on' : ''}" aria-pressed="${v === vue}">${esc(v)}</button>`).join('')}</div>` : '';
   progPanel.innerHTML = tete + `<div class="fp-corps">${niv}
     ${progFocus ? `<div class="prog-focus">Carte limitée à « ${esc(progFocus.v)} » <button type="button" data-p="tous">Tout afficher</button></div>` : ''}
-    ${P.inds.map((I, k) => P.inds.length > 1 ? `<details class="prog-ind" data-ind="${k}" data-c="${esc(blocs[k].gc)}"${progFerme.has(k) ? '' : ' open'}><summary>${esc(I.nom || 'Indicateur ' + (k + 1))}</summary>${blocs[k].html}</details>` : `<div data-ind="${k}" data-c="${esc(blocs[k].gc)}">${blocs[k].html}</div>`).join('')}</div>`;
+    ${vis.map(k => { const I = P.inds[k]; return vis.length > 1 ? `<details class="prog-ind" data-ind="${k}" data-c="${esc(blocs[k].gc)}"${progFerme.has(k) ? '' : ' open'}><summary>${esc(I.nom || 'Indicateur ' + (k + 1))}</summary>${blocs[k].html}</details>` : `<div data-ind="${k}" data-c="${esc(blocs[k].gc)}">${blocs[k].html}</div>`; }).join('')}</div>`;
 }
 progPanel.addEventListener('click', e => {
   if (e.target.closest('[data-p="fermer"]')) { fermerProg(); return; }
   if (e.target.closest('[data-p="tous"]')) { progFocus = null; appliquerFiltres(); return; }
-  const nv = e.target.closest('[data-p^="niv"]'); if (nv) { progNiv = +nv.dataset.p.slice(3) || 0; progFocus = null; appliquerFiltres(); progDessiner(); return; }
+  const nv = e.target.closest('[data-p="vue"]'); if (nv) { progVue = [...new Set(cfg.prog.inds.map(x => x.vue).filter(Boolean))][+nv.dataset.v] || ''; progFocus = null; appliquerFiltres(); progDessiner(); return; }
   const l = e.target.closest('.prog-l[data-g]'), bl = l && l.closest('[data-ind]');
   if (l && bl && !l.classList.contains('ens') && cfg.prog.clic && bl.dataset.c) { progFocus = { c:bl.dataset.c, v:l.dataset.g }; appliquerFiltres(); recentrer(); }
 });
@@ -1816,26 +1818,25 @@ function blocProg() {
   const P = cfg.prog, MODES = [['ratio', 'Rapport entre deux colonnes (somme ÷ somme)'], ['part', 'Part des points qui remplissent une condition'], ['compte', 'Nombre de points'], ['somme', 'Somme d’une colonne'], ['moyenne', 'Moyenne d’une colonne'], ['table', 'Lire les résultats dans une table de Grist (calculés dans Grist)']];
   const selV = (at, v, vide) => selectHtml(at, colsOpt(allCols), v, vide);
   const tableUi = (x, A) => {   // indicateur lu dans une table de Grist : une barre par ligne de la table
-    const bloc = (n, t, cn, cv, titre) => `<div class="rg-sous">${titre}</div>
+    const bloc = (t, cn, cv, titre) => `<div class="rg-sous">${titre}</div>
       <label>Table <select ${A} data-f="${t}" aria-label="Table"><option value="">Choisir une table…</option>${tablesDispo().map(y => `<option value="${esc(y)}"${y === x[t] ? ' selected' : ''}>${esc(joli(y))}</option>`).join('')}</select></label>
       ${x[t] ? `<label>Colonne du nom de la barre ${selectHtml(`${A} data-f="${cn}" aria-label="Colonne du nom"`, colsOpt(colsDe(x[t]), c => libelT(x[t], c)), x[cn], 'Colonne…')}</label>
       <label>Colonne du pourcentage ${selectHtml(`${A} data-f="${cv}" aria-label="Colonne du pourcentage"`, colsOpt(colsDe(x[t]), c => libelT(x[t], c)), x[cv], 'Colonne…')}</label>` : ''}`;
-    return bloc(1, 'tab', 'cn', 'cv', 'Table des résultats') + `<label><input type="checkbox" ${A} data-f="frac"${x.frac ? ' checked' : ''}> La colonne est une fraction (0,29 pour 29 %, type « Pourcentage » de Grist)</label>
+    return bloc('tab', 'cn', 'cv', 'Table des résultats') + `<label><input type="checkbox" ${A} data-f="frac"${x.frac ? ' checked' : ''}> La colonne est une fraction (0,29 pour 29 %, type « Pourcentage » de Grist)</label>
       <label>Colonne des points portant le même nom (pour le clic sur une barre) ${selV(`${A} data-f="grp"`, x.grp, 'Aucune (barres sans clic)')}</label>
-      ${bloc(2, 'tab2', 'cn2', 'cv2', 'Niveau plus fin (facultatif, second bouton)')}${x.tab2 ? `<label>Colonne des points pour ce niveau ${selV(`${A} data-f="grp2"`, x.grp2, 'Aucune (barres sans clic)')}</label>` : ''}
       <p class="vide" style="font-size:12px;margin:0">Une barre par ligne de la table. Les barres ne suivent plus la recherche et les filtres de la carte : le calcul est fait dans Grist.</p>`; };
   const cond = (i, w, k, titre) => { const C = `data-a="pc" data-i="${i}" data-w="${w}"`; return `<div class="rg-sous">${titre}</div><div class="rg-l2">${selCol(`${C} data-f="c"`, k.c)}<select ${C} data-f="op" aria-label="Condition">${OPS.map(([v, t]) => `<option value="${v}"${v === k.op ? ' selected' : ''}>${t}</option>`).join('')}</select>${k.op === 'vide' || k.op === 'rempli' ? '' : `<input type="text" ${C} data-f="v" value="${esc(k.v)}" placeholder="valeur" aria-label="Valeur">`}</div>`; };
   return sectionElt('prog', 'Bouton « Voir la progression »') + `<section><h3>Options</h3>
     <label>Titre du volet <input type="text" data-o="prog_titre" value="${esc(opt('prog_titre', 'Progression'))}" placeholder="Progression"></label>
-    <div class="rg-l2"><label>Bouton du regroupement habituel <input type="text" data-o="prog_niv1" value="${esc(opt('prog_niv1', 'Niveau général'))}"></label><label>Bouton du niveau plus fin <input type="text" data-o="prog_niv2" value="${esc(opt('prog_niv2', 'Niveau détaillé'))}"></label></div>
     <label><input type="checkbox" data-a="pg" data-f="suivre"${P.suivre ? ' checked' : ''}> Calculer sur les points visibles (selon la recherche et les filtres)</label>
     <label><input type="checkbox" data-a="pg" data-f="clic"${P.clic ? ' checked' : ''}> Un clic sur une barre n’affiche sur la carte que les points de cette barre</label>
     <label>Tri des barres <select data-a="pg" data-f="tri">${[['nom', 'Par nom'], ['asc', 'Résultat croissant'], ['desc', 'Résultat décroissant']].map(([v, t]) => `<option value="${v}"${P.tri === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label></section>
+    <datalist id="prog-vues">${[...new Set(P.inds.map(x => x.vue).filter(Boolean))].map(v => `<option value="${esc(v)}">`).join('')}</datalist>
     ${P.inds.map((x, i) => { const A = `data-a="pi" data-i="${i}"`, pct = x.mode === 'ratio' || x.mode === 'part' || x.mode === 'table';
-      return rgd('pi', i, '', x.o, `<span class="rg-nom">${esc(x.nom || 'Indicateur ' + (i + 1))}</span>${warnInd(x) ? '<small class="res warn">⚠ à compléter</small>' : `<small class="res">${esc(MODES.find(m => m[0] === x.mode)[1].split(' (')[0])}</small>`}<span class="rg-btns">${btn('pi-del', `data-i="${i}"`, '✕', 'Supprimer l’indicateur')}</span>`,
+      return rgd('pi', i, '', x.o, `<span class="rg-nom">${esc(x.nom || 'Indicateur ' + (i + 1))}</span>${warnInd(x) ? '<small class="res warn">⚠ à compléter</small>' : `<small class="res">${esc(MODES.find(m => m[0] === x.mode)[1].split(' (')[0])}</small>`}<span class="rg-btns">${btn('pi-dup', `data-i="${i}"`, '⧉', 'Dupliquer l’indicateur')}${btn('pi-del', `data-i="${i}"`, '✕', 'Supprimer l’indicateur')}</span>`,
       `<div class="rg-l2"><input type="text" ${A} data-f="nom" value="${esc(x.nom)}" placeholder="Nom de l’indicateur" aria-label="Nom de l’indicateur"></div>
-      ${x.mode === 'table' ? '' : `<label>Regrouper par ${selV(`${A} data-f="grp"`, x.grp, 'Aucun (une seule barre)')}</label>
-      <label>Niveau plus fin (second bouton) ${selV(`${A} data-f="grp2"`, x.grp2, 'Aucun')}</label>`}
+      <label>Vue (bouton) <input type="text" list="prog-vues" ${A} data-f="vue" value="${esc(x.vue)}" placeholder="ex. Par administration" style="max-width:220px"></label>
+      ${x.mode === 'table' ? '' : `<label>Regrouper par ${selV(`${A} data-f="grp"`, x.grp, 'Aucun (une seule barre)')}</label>`}
       <label>Mode de calcul <select ${A} data-f="mode">${MODES.map(([v, t]) => `<option value="${v}"${x.mode === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
       ${x.mode === 'table' ? tableUi(x, A) : ''}
       ${x.mode === 'ratio' ? `<label>Numérateur ${selCol(`${A} data-f="num"`, x.num)}</label>        <label>Dénominateur ${selCol(`${A} data-f="den"`, x.den)}</label>` : ''}
@@ -1974,7 +1975,7 @@ const cleLib = ks => ks.map(k => (LIB[k] || [])[0]).filter(Boolean);   // régla
 const CLES_ONGLET = { points:['taille', 'regroupement', 'distance_m', ...cleLib(['liste']), 'lib_liste2', 'ico_liste', 'ico_liste2', 'aide_liste', 'ouv_liste'], popup:['larg_popup', 'haut_popup', 'larg_noms', 'pn_taille', 'pn_fonte', 'pn_coul_on', 'pn_coul', 'pv_taille', 'pv_fonte', 'pv_coul_on', 'pv_coul'],
   fiche:['larg_fiche', 'taille_fiche', 'larg_noms', 'ouverture', 'fn_taille', 'fn_fonte', 'fn_coul_on', 'fn_coul', 'fv_taille', 'fv_fonte', 'fv_coul_on', 'fv_coul'], filtres:['pos_commune', 'commune_filtre', 'commune_contour', 'liste_max', 'sug_on', 'sug_max', 'sug_min', ...cleLib(['q', 'filtres', 'commune']), 'ico_filtres', 'aide_q', 'aide_filtres'],
   legende:['taille_legende', 'larg_pop_leg', 'haut_pop_leg', ...cleLib(['legende']), 'ico_legende', 'aide_legende', 'ouv_legende'], iti:['iti_lib_dep', 'iti_lib_arr', 'iti_ph', 'iti_niveau', 'iti_col', 'iti_lib_opt1', 'iti_lib_opt2', 'iti_lib_opt', 'iti_lib_tous', 'iti_risque', 'iti_lib_valider', 'iti_lib_exp1', 'iti_lib_exp2', 'iti_url', 'iti_resource', 'iti_titre', 'iti_avert', 'iti_avert_pied', ...cleLib(['iti']), 'ico_iti', 'aide_iti'],
-  prog:[...cleLib(['prog']), 'ico_prog', 'aide_prog', 'prog_titre', 'prog_niv1', 'prog_niv2'], general:['tri_cols', 'tri_col', 'tri_dir', 'police', 'style_grist', 'aide_on', 'aide_delai', 'aide_taille', 'aide_fond', 'aide_coul'] };
+  prog:[...cleLib(['prog']), 'ico_prog', 'aide_prog', 'prog_titre'], general:['tri_cols', 'tri_col', 'tri_dir', 'police', 'style_grist', 'aide_on', 'aide_delai', 'aide_taille', 'aide_fond', 'aide_coul'] };
 function dessiner() {
   const y = (modal.querySelector('.rg-corps') || {}).scrollTop || 0, av = avertOnglet();
   modal.innerHTML = `<div class="rg-onglet-reduit"><button type="button" data-a="reduire" aria-label="Rouvrir la configuration">⚙ Réglages ▸</button></div><div class="rg-boite" role="dialog" aria-label="Configurer le widget"><div class="rg-tete"><h2>Configurer le widget <small class="rg-ver">version ${VERSION}</small></h2><span id="rg-etat" class="rg-etat">${esc(etatSauv)}</span>${btn('reduire', '', '◂ Réduire', 'Réduire le volet pour voir toute la carte')}${btn('fermer', '', 'Fermer')}</div>
@@ -2089,6 +2090,7 @@ modal.addEventListener('click', e => {
     case 'pp-add': { const X = cfg.prog.inds[i], l = X.paliers[X.paliers.length - 1]; X.paliers.push({ de:Math.min(1000, l.de + 10), couleur:'#2a9d8f' }); break; }
     case 'pp-del': { const X = cfg.prog.inds[i]; if (X.paliers.length > 1) X.paliers.splice(+b.dataset.j, 1); break; }
     case 'pi-add': cfg.prog.inds.push(nInd({ nom:'Nouvel indicateur' })); break;
+    case 'pi-dup': { const c = JSON.parse(JSON.stringify(cfg.prog.inds[i])); c.nom = (c.nom || 'Indicateur') + ' (copie)'; c.o = true; cfg.prog.inds.splice(i + 1, 0, nInd(c)); break; }
     case 'pi-del': if (!sure()) return; cfg.prog.inds.splice(i, 1); break;
     case 'bb-up': case 'bb-down': { const l = cfg.barre.boutons, vis = l.filter(x => x.on), p = vis.findIndex(x => x.id === b.dataset.e), q = vis[p + (a === 'bb-up' ? -1 : 1)]; if (p >= 0 && q) { const i2 = l.findIndex(x => x.id === b.dataset.e), j2 = l.indexOf(q); [l[i2], l[j2]] = [l[j2], l[i2]]; } break; }
     case 'enc-add': { let n = cfg.encarts.length + 1; while (cfg.encarts.some(x => x.id === 'e' + n)) n++; cfg.encarts.push(nEncart({ id:'e' + n, titre:'Nouvel encart' }, n)); break; }
