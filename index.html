@@ -309,7 +309,7 @@
 <aside id="fiche-panel" aria-label="Fiche du point" aria-hidden="true"></aside>
 
 <script>
-const VERSION = '164';
+const VERSION = '165';
 const peutModifier = !/[?&]readonly=(1|true)/i.test(location.search);
 const FORMES = ['rond','goutte','carre','losange','triangle'], FORMES_LIB = { rond:'Rond', goutte:'Goutte', carre:'Carré', losange:'Losange', triangle:'Triangle' }, SYMBOLES = { rond:'●', carre:'■', losange:'◆', triangle:'▲' };
 const pastille = (f, c, t, bc, be, tail) => `<span class="sw" style="width:${tail + 4}px"><span class="pin f-${f}${sombre(c) ? ' sombre' : ''}" style="background:${c};${bc ? (be === 0 ? 'border:0;' : `border:${Math.max(1, Math.round((be ?? 3) * tail / 30))}px solid ${bc};`) : ''}width:${tail}px;height:${tail}px;font-size:${String(t || '').length > 2 ? Math.round(tail * 0.36) : Math.round(tail * 0.55)}px"><span>${esc(t || '')}</span></span></span>`;
@@ -332,7 +332,8 @@ const fonds = {
 };
 
 /* ================= OUTILS ================= */
-const urlSure = (u, defaut) => { try { return new URL(String(u || ''), location.href).protocol === 'https:' ? String(u) : defaut; } catch (e) { return defaut; } };   // une adresse de service saisie dans la configuration n'est utilisée que si elle est en https
+const HOTES_OK = ['data.geopf.fr', 'geo.api.gouv.fr'];   // seuls serveurs auxquels le widget envoie des données ; pour un autre service, l'ajouter ici (code relu), pas dans la configuration
+const urlSure = (u, defaut) => { try { const x = new URL(String(u || ''), location.href); return x.protocol === 'https:' && HOTES_OK.includes(x.hostname) ? String(u) : defaut; } catch (e) { return defaut; } };   // une adresse de service saisie dans la configuration n'est utilisée que si elle est en https et sur un serveur autorisé
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sansAccent = t => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const joli = k => String(k).replace(/_/g,' ').replace(/^./, c => c.toUpperCase());
@@ -581,7 +582,7 @@ function majCluster() {
   if (sig === sigCluster) return; sigCluster = sig;
   map.removeLayer(cluster); cluster = nouveauCluster(mode, dist); map.addLayer(cluster);
 }
-function montrer(m, cb) { if (cluster.zoomToShowLayer) montrer(m, cb); else { map.setView(m.getLatLng(), Math.max(map.getZoom(), 16)); cb(); } }
+function montrer(m, cb) { if (cluster.zoomToShowLayer) cluster.zoomToShowLayer(m, cb); else { map.setView(m.getLatLng(), Math.max(map.getZoom(), 16)); cb(); } }
 
 const haut = L.control({ position:'topleft' });
 haut.onAdd = () => {
@@ -832,11 +833,12 @@ function filtreHtml(f) {
   if (f.type === 'oui' && f.bouton) { const on = sl.size > 0; return `<button type="button" class="flt-btn${on ? ' on' : ''}" data-c="${esc(c)}" data-nom="${esc(nom)}" aria-pressed="${on}"${fs(f)}>${on ? '✓ ' : ''}${esc(nom)}</button>`; }
   if (f.type === 'oui') return `<label class="flt"${fs(f)}><input type="checkbox" data-c="${esc(c)}" data-t="oui"${sl.size ? ' checked' : ''}> ${esc(nom)}</label>`;
   if (f.type === 'curseur') { const pos = sl.has('__oui__') ? 1 : sl.has('__non__') ? 2 : 0; return `<label class="flt"${fs(f)}>${esc(nom)}<span class="cur"><input type="range" min="0" max="2" step="1" value="${pos}" data-c="${esc(c)}" data-t="curseur" aria-label="${esc(nom)} : tous, oui ou non"><span class="cur-l">${['Tous', 'Oui', 'Non'].map((t, i) => `<span${i === pos ? ' class="on"' : ''}>${t}</span>`).join('')}</span></span></label>`; }
-  const vals = ordreValeurs(c, [...new Set([...marqueurs.values()].map(x => x._cifi.fv[c]))].filter(v => v !== undefined && v !== '' && v !== '(vide)')).slice(0, 1000);
+  const vals = valsDe(c);
   if (f.type === 'unique') return `<label class="flt"${fs(f)}>${esc(nom)}<select data-c="${esc(c)}" data-t="unique">${f.tous !== false ? `<option value="">${esc(f.tousTxt || 'Tous')}</option>` : ''}${vals.map(v => `<option${sl.has(v) ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select></label>`;
   const ouv = etatFiltres.has(c) ? etatFiltres.get(c) : opt('filtres_sous_ouvert', false) === true;
   return `<details class="flt-d${f.menu ? ' menu' : ''}" data-c="${esc(c)}"${ouv ? ' open' : ''}><summary${fs(f)}>${esc(titreMulti(f, [...sl]))}</summary><div class="liste">${f.menu ? '<input type="search" class="flt-rech" placeholder="Rechercher…" aria-label="Rechercher dans la liste">' + (f.bt ? '<button type="button" class="flt-eff" data-c="' + esc(c) + '" data-tout="1">Tous</button><button type="button" class="flt-eff" data-c="' + esc(c) + '">Aucun</button>' : '') : ''}${vals.map(v => `<label><input type="checkbox" data-c="${esc(c)}" value="${esc(v)}"${sl.has(v) ? ' checked' : ''}> ${esc(v)}</label>`).join('')}</div></details>`;
 }
+const valsDe = c => ordreValeurs(c, [...new Set([...marqueurs.values()].map(x => x._cifi.fv[c]))].filter(v => v !== undefined && v !== '' && v !== '(vide)')).slice(0, 1000);   // valeurs proposées par un filtre : celles des points présents
 function ordreValeurs(c, vs) {   // ordre des choix d'un filtre : celui des choix dans Grist, sinon date, nombre ou ordre alphabétique
   const t = (typesT[tid] || {})[c] || '', wo = ((stylesT[tid] || {})[c] || {}).wo || {}, choix = /^Choice/.test(t) && Array.isArray(wo.choices) ? wo.choices.map(String) : [];
   const brut = new Map(); marqueurs.forEach(m => { if (!brut.has(m._cifi.fv[c])) brut.set(m._cifi.fv[c], m._cifi.vals[c]); });
@@ -1083,7 +1085,11 @@ grist.onRecords((records, mappings) => {
   if (!donnees.size) construire();
   maj();
 });
-async function maj() { if (!labelsCharges) await chargerLibelles(); else await chargerTable(); construire(); }
+let majEnCours = false, majRepeter = false;
+async function maj() {   // un seul chargement à la fois : si Grist envoie des données pendant ce temps, on recommence ensuite (une réponse ancienne ne peut pas écraser une plus récente)
+  if (majEnCours) { majRepeter = true; return; } majEnCours = true;
+  try { do { majRepeter = false; if (!labelsCharges) await chargerLibelles(); else await chargerTable(); construire(); } while (majRepeter); } finally { majEnCours = false; }
+}
 async function chargerLibelles() {
   labelsCharges = true;
   try {
@@ -1148,12 +1154,12 @@ function construire() {
     if (mk.isPopupOpen()) mk.getPopup().update();
   });
   for (const [id, x] of [...marqueurs]) if (!vus.has(id)) { cluster.removeLayer(x); marqueurs.delete(id); }
+  purgerIti();
 
   legCats = cfg.regles.map((r, i) => ({ i, r })).filter(x => regleActive(x.r) && presents.has(x.i)).map(x => ({ k:'r' + x.i, label:nomRegle(x.r), couleur:x.r.couleur || cfg.defaut.couleur, forme:x.r.forme || cfg.defaut.forme, emoji:x.r.contenu.t === 'emoji' ? x.r.contenu.e : '', bordc:x.r.bordc || cfg.defaut.bordc, borde:x.r.bordc ? x.r.borde : cfg.defaut.borde, pulse:x.r.pulse.on ? x.r.pulse : null, coin:x.r.bulle.t === 'coin' ? x.r.bulle : null }));
   if (legCats.length && presents.has(-1)) legCats.push({ k:'r-1', label:'Autres', couleur:cfg.defaut.couleur, forme:cfg.defaut.forme, emoji:'', bordc:cfg.defaut.bordc, borde:cfg.defaut.borde, pulse:null, coin:null });
   majLegende();
 
-  const valsDe = c => ordreValeurs(c, [...new Set([...marqueurs.values()].map(x => x._cifi.fv[c]))].filter(v => v !== undefined && v !== '' && v !== '(vide)')).slice(0, 1000);
   const defSig = JSON.stringify([opt('filtres_titre_on', true), optBrut('filtres_titre', 'Filtres'), opt('ico_filtres', opt('filtres_ico', '')), opt('filtres_ouvert', true), opt('filtres_sous_ouvert', false)]);
   if (defSig !== sigFiltresDef) { sigFiltresDef = defSig; etatFiltres.clear(); filtresSecOuvert = opt('filtres_ouvert', true) !== false; sigFiltres = ''; }
   const sig = JSON.stringify(filtresDefs.map(f => [f.c, f.nom, f.type, f.oui, f.non, f.fond, f.coul, f.gras, f.bouton, f.hors, f.aide, f.ital, f.tous, f.tousTxt, (f.type === 'oui' || f.type === 'curseur') ? 0 : valsDe(f.c)]));
@@ -1324,6 +1330,7 @@ function itiChoisirPoint(id) {   // départ, arrivée ou étape choisi en cliqua
 let itiPlanif = 0, itiJeton = 0;   // calcul automatique du trajet (attente de 0,8 s après le dernier changement) ; le jeton annule un calcul périmé
 function itiPlanifier() { clearTimeout(itiPlanif); if (iti.valide) return; itiPlanif = setTimeout(() => { if (!iti.valide && iti.ids.length + (iti.depart ? 1 : 0) + (iti.arrivee ? 1 : 0) >= 2) itiCalculer(true).catch(() => {}); }, 800); }
 let itiOrdre = 'trajet', itiRecalc = false;   // classement choisi : 'trajet', 'col' ou null ; il se refait tout seul à chaque changement, jusqu'à ce qu'on déplace une étape à la main
+function purgerIti() { const n0 = iti.ids.length; iti.ids = iti.ids.filter(id => typeof id === 'string' || marqueurs.has(id)); if (iti.ids.length !== n0) { itiReset(); itiDessiner(); } }   // un point supprimé dans Grist sort aussi de l'itinéraire (les adresses saisies restent)
 function itiReset() { if (itiOrdre && !itiRecalc && iti.ids.length > 1 && iti.ids.length <= 40) { itiRecalc = true; try { itiOptimiserCalc(itiOrdre === 'col'); } finally { itiRecalc = false; } } iti.legs = []; iti.total = null; iti.msg = ''; itiJeton++; itiRoute.clearLayers(); itiPlanifier(); }
 function itiAjouter(ids) { iti.valide = false; ids.forEach(id => { if (!iti.ids.includes(id) && marqueurs.has(id)) iti.ids.push(id); }); itiReset(); ouvrirIti(); }
 function ouvrirIti() { fermerFiche(); fermerProg(); itiRoute.addTo(map); itiPts.addTo(map); itiDessiner(); itiPanel.classList.add('ouvert'); itiPanel.setAttribute('aria-hidden', 'false'); voletAction = 'iti'; majFleches(); }
@@ -1570,8 +1577,8 @@ function deposerListe(source, cible) {   // glisser-déposer : l'élément prend
   A.l.splice(B.n, 0, A.l.splice(A.n, 1)[0]); return true;
 }
 const poigneeDe = s => [...s.querySelectorAll('button[data-a]')].find(x => LISTES.some(L => L.up === x.dataset.a));   // le bouton ▲ d'une ligne dit de quelle liste elle fait partie
-const selectHtml = (attrs, choix, val, vide) => `<select ${attrs}>${vide === undefined ? '' : `<option value="">${vide}</option>`}${choix.map(([v, t]) => `<option value="${v}"${v === val ? ' selected' : ''}>${t}</option>`).join('')}</select>`;   // liste déroulante : choix = [[valeur, texte]]
-const colsOpt = (cols, lib = libel) => cols.map(c => [esc(c), esc(lib(c))]);
+const selectHtml = (attrs, choix, val, vide) => `<select ${attrs}>${vide === undefined ? '' : `<option value="">${esc(vide)}</option>`}${choix.map(([v, t]) => `<option value="${esc(v)}"${v === val ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>`;   // liste déroulante : choix = [[valeur, texte]]
+const colsOpt = (cols, lib = libel) => cols.map(c => [c, lib(c)]);
 const selCol = (attrs, val, vide = 'Colonne…') => selectHtml(`${attrs} aria-label="Colonne"`, colsOpt(allCols), val, vide);
 const selForme = (attrs, val, dis) => selectHtml(`${attrs}${dis ? ' disabled' : ''} aria-label="Forme"`, FORMES.map(f => [f, FORMES_LIB[f]]), val);
 const btn = (a, att, t, lab) => `<button type="button" data-a="${a}" ${att}${lab ? ` aria-label="${lab}" data-aide="${lab}"` : ''}>${t}</button>`;
@@ -2072,13 +2079,6 @@ modal.addEventListener('change', e => {
   const g = t.dataset.g, i = +t.dataset.i, r = +t.dataset.r, k = +t.dataset.k, R = cfg.regles[r];
   switch (a) {
     case 'lib': listeDe(g)[i].nom = t.value; break;
-    case 'fn': { const E = listeDe(g)[i]; E.gn = t.value.includes('g'); E.gi = t.value.includes('i'); break; }
-    case 'fv': { const E = listeDe(g)[i]; E.vg = t.value.includes('g'); E.vi = t.value.includes('i'); break; }
-    case 'ta': listeDe(g)[i].ta = t.value; break;
-    case 'cn-on': listeDe(g)[i].cn = t.checked ? '#161616' : ''; break;
-    case 'cn': listeDe(g)[i].cn = t.value; break;
-    case 'cw-on': listeDe(g)[i].cw = t.checked ? '#161616' : ''; break;
-    case 'cw': listeDe(g)[i].cw = t.value; break;
     case 'rbt': R.bulle.t = t.value; break;
     case 'rbs': R.bulle.src = t.value; break;
     case 'rbc': R.bulle.c = t.value; break;
@@ -2141,7 +2141,7 @@ modal.addEventListener('change', e => {
 modal.addEventListener('input', e => { const t = e.target; if (t.dataset && t.dataset.a === 'pk-q' && picker) { picker.q = t.value; const q = sansAccent(t.value); modal.querySelectorAll('.pk-item').forEach(x => { x.style.display = !q || x.dataset.lib.includes(q) ? '' : 'none'; }); } });
 modal.addEventListener('toggle', e => { const d = e.target; if (!d.matches || !d.matches('details.gen')) return; if (d.dataset.ok === 'el') { if (d.open) elOuverts.add(d.dataset.e); else elOuverts.delete(d.dataset.e); return; } const i = +d.dataset.i, k = d.dataset.ok, o = k === 'col' ? listeDe(d.dataset.g)[i] : k === 'sec' ? cfg.sections[i] : k === 'fl' ? cfg.filtres[i] : k === 'ms' ? cfg.messages[i] : k === 'pi' ? cfg.prog.inds[i] : null; if (o) o.o = d.open; }, true);
 modal.addEventListener('toggle', e => { const d = e.target; if (d.matches && d.matches('details.regle') && cfg.regles[+d.dataset.r]) cfg.regles[+d.dataset.r].o = d.open; }, true);
-document.addEventListener('keydown', e => { if (e.key === 'Escape') fermerReglages(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && modal.classList.contains('ouvert')) fermerReglages(); });
 function boutonSecours() {
   const z = document.getElementById('cfg-secours'); if (!z || !peutModifier) return;
   const b = document.createElement('button'); b.type = 'button'; b.className = 'link'; b.textContent = '⚙ Configurer le widget'; b.addEventListener('click', demanderConfig); z.appendChild(b);
