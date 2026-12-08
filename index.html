@@ -101,7 +101,7 @@
   .rg-corps ul { list-style:none; margin:0 0 8px; padding:0; }
   .rg-corps li { display:flex; align-items:center; gap:6px; padding:3px 0; font-size:13px; }
   .rg-corps button, .rg-tete button { font:inherit; font-size:12px; padding:3px 8px; border:1px solid var(--line); border-radius:0; background:#fff; cursor:pointer; }
-  .rg-corps select, .rg-corps input[type=text] { font:inherit; font-size:13px; padding:5px 7px; border:1px solid var(--line); border-radius:0; max-width:100%; }
+  .rg-corps select, .rg-corps input[type=text], .rg-corps input[type=number] { font:inherit; font-size:12px; padding:4px 6px; border:1px solid var(--line); border-radius:0; max-width:100%; }
   .rg-sec { display:flex; gap:6px; margin-bottom:8px; } .rg-sec input { flex:1; font-weight:600; }
   .rg-ajout { margin-top:12px; background:var(--accent) !important; color:#fff; border-color:var(--accent) !important; padding:7px 12px !important; font-size:13px !important; }
   .fp-corps .vide { color:var(--muted); }
@@ -114,7 +114,7 @@
   .pin.f-triangle { border-radius:0; border:0; clip-path:polygon(50% 4%,98% 92%,2% 92%); padding-top:7px; box-shadow:none; }
   #filtres label { display:block; margin-top:6px; color:var(--muted); font-size:12px; }
   #filtres select { display:block; width:210px; margin-top:2px; padding:5px; font:inherit; font-size:13px; border:1px solid var(--line); border-radius:0; }
-  .rg-corps label { display:block; margin:8px 0; font-size:13px; } .rg-corps label select, .rg-corps label input[type=number] { margin-left:6px; }
+  .rg-corps label { display:block; margin:6px 0; font-size:12px; } .rg-corps label select, .rg-corps label input[type=number] { margin-left:6px; }
   .rg-corps .rg-sec { margin-bottom:6px; } .rg-corps .rg-sec input { width:100%; }
   .leaflet-top.leaflet-left .panel { max-height:72vh; overflow:auto; }
   #filtres details { margin-top:6px; border:1px solid var(--line); border-radius:0; }
@@ -152,6 +152,8 @@
   .fiche dl { font-size:var(--fs-popup,13px); } .fp-corps dl { font-size:var(--fs-fiche,14px); }
   .fiche h3 { font-size:calc(var(--fs-popup,13px) + 3px); } .fp-tete h2 { font-size:calc(var(--fs-fiche,14px) + 4px); }
   dt.i { font-style:italic; }
+  .rg-lg { gap:6px; margin:4px 0; } .rg-lt { flex:0 0 78px; font-size:12px; } .rg-lg select { max-width:150px; } .rg-lg input[type=text] { min-width:70px; }
+  .rg-sd > summary { cursor:pointer; font-size:12px; font-weight:700; color:var(--muted); text-transform:uppercase; margin:10px 0 2px; } .rg-sd[open] > summary { margin-bottom:4px; }
   .rg-l2 label { display:inline-flex; align-items:center; gap:3px; margin:0; }
   .commune input { width:220px; box-sizing:border-box; }
   #commune-res { margin-top:4px; } #commune-res button { display:block; width:100%; padding:6px 8px; font:inherit; font-size:13px; text-align:left; background:none; border:0; border-bottom:1px solid #eee; cursor:pointer; color:var(--ink); }
@@ -309,14 +311,14 @@
 <aside id="fiche-panel" aria-label="Fiche du point" aria-hidden="true"></aside>
 
 <script>
-const VERSION = '168';
+const VERSION = '169';
 const peutModifier = !/[?&]readonly=(1|true)/i.test(location.search);
 const FORMES = ['rond','goutte','carre','losange','triangle'], FORMES_LIB = { rond:'Rond', goutte:'Goutte', carre:'Carré', losange:'Losange', triangle:'Triangle' }, SYMBOLES = { rond:'●', carre:'■', losange:'◆', triangle:'▲' };
 const pastille = (f, c, t, bc, be, tail) => `<span class="sw" style="width:${tail + 4}px"><span class="pin f-${f}${sombre(c) ? ' sombre' : ''}" style="background:${c};${bc ? (be === 0 ? 'border:0;' : `border:${Math.max(1, Math.round((be ?? 3) * tail / 30))}px solid ${bc};`) : ''}width:${tail}px;height:${tail}px;font-size:${String(t || '').length > 2 ? Math.round(tail * 0.36) : Math.round(tail * 0.55)}px"><span>${esc(t || '')}</span></span></span>`;
 const swatch = (f, c, t, bc, be) => pastille(f, c, t, bc, be, 22);
-function etiquetteHtml(st, e, vals) {   // pastille devant un nom : identique au point ou entièrement personnalisée
+function etiquetteHtml(st, e, vals) {   // symbole devant un nom : identique au point (bordure comprise) ou personnalisé
   if (e.forme === 'aucune') return '';
-  const f = e.forme === 'point' ? st.forme : e.forme, c = e.couleur === 'point' ? st.couleur : e.coul, bc = e.bord === 'point' ? st.bordc : e.bordc, be = e.bord === 'point' ? st.borde : e.borde;
+  const f = e.forme === 'point' ? st.forme : e.forme, c = e.couleur === 'point' ? st.couleur : e.coul, bc = st.bordc, be = st.borde;
   let t = st.contenu; if (e.contenu === 'rien') t = ''; else if (e.contenu === 'texte') t = e.texte; else if (e.contenu === 'colonne' && vals && e.col) t = String(fmt(e.col, vals[e.col]) ?? '').slice(0, 6);
   return pastille(f, c, t, bc, be, e.taille);
 }
@@ -397,7 +399,7 @@ const nBarre = b => {
     fond:hex(b.fond) || '#ffffff', coul:hex(b.coul) || '#161616', bordc:hex(b.bordc) || '#d5dbe3', borde:Math.max(0, Math.min(4, b.borde === undefined ? 1 : (+b.borde || 0))), ombre:b.ombre !== false, boutons:out };
 };
 const nEtq = e => { e = e || {}; return { forme:['point', 'rond', 'goutte', 'carre', 'losange', 'triangle', 'aucune'].includes(e.forme) ? e.forme : 'point', couleur:e.couleur === 'fixe' ? 'fixe' : 'point', coul:hex(e.coul) || '#000091',
-  contenu:['point', 'rien', 'texte', 'colonne'].includes(e.contenu) ? e.contenu : 'point', texte:String(e.texte || ''), col:String(e.col || ''), taille:Math.max(12, Math.min(44, +e.taille || 22)), bord:e.bord === 'perso' ? 'perso' : 'point', bordc:hex(e.bordc) || '#ffffff', borde:Math.max(0, Math.min(8, e.borde === undefined ? 2 : (+e.borde || 0))) }; };
+  contenu:['point', 'rien', 'texte', 'colonne'].includes(e.contenu) ? e.contenu : 'point', texte:String(e.texte || ''), col:String(e.col || ''), taille:Math.max(12, Math.min(44, +e.taille || 22)) }; };
 const egalTxt = (a, b) => sansAccent(a ?? '').trim() === sansAccent(b ?? '').trim();
 const STYLES_TXT = { titre:['Titre « Filtres »', '#filtres-titre'], filtre:['Noms des filtres', '#filtres details.flt-d > summary, #filtres label.flt, #filtres .flt-btn'], valeurs:['Valeurs dans les filtres', '#filtres .liste label'], 
   liste:['Noms dans la liste des points', '#liste button'], legende:['Légende', '#legende, #legende button'] };
@@ -1577,6 +1579,7 @@ const poigneeDe = s => [...s.querySelectorAll('button[data-a]')].find(x => LISTE
 const selectHtml = (attrs, choix, val, vide) => `<select ${attrs}>${vide === undefined ? '' : `<option value="">${esc(vide)}</option>`}${choix.map(([v, t]) => `<option value="${esc(v)}"${v === val ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>`;   // liste déroulante : choix = [[valeur, texte]]
 const colsOpt = (cols, lib = libel) => cols.map(c => [c, lib(c)]);
 const selCol = (attrs, val, vide = 'Colonne…') => selectHtml(`${attrs} aria-label="Colonne"`, colsOpt(allCols), val, vide);
+const lig = (t, h) => `<div class="rg-l2 rg-lg"><span class="rg-lt">${t}</span>${h}</div>`;   // une ligne de réglage : intitulé à largeur fixe, puis les contrôles
 const selForme = (attrs, val, dis) => selectHtml(`${attrs}${dis ? ' disabled' : ''} aria-label="Forme"`, FORMES.map(f => [f, FORMES_LIB[f]]), val);
 const btn = (a, att, t, lab) => `<button type="button" data-a="${a}" ${att}${lab ? ` aria-label="${lab}" data-aide="${lab}"` : ''}>${t}</button>`;
 
@@ -1707,21 +1710,18 @@ function blocEncarts() {
     const btns = `<span class="rg-btns">${btn('enc-up', E, '▲', 'Monter')}${btn('enc-down', E, '▼', 'Descendre')}${btn('enc-del', E, '✕', 'Supprimer le bloc')}</span>`;
     const els = e.elts.map(k => { const X = `data-e="${i}:${k}"`; return `<li><div class="rg-simple"><span class="rg-nom">${esc(ELEM_ENC[k])}</span><span class="rg-btns">${btn('en-el-up', X, '▲', 'Monter')}${btn('en-el-down', X, '▼', 'Descendre')}${btn('en-el-del', X, '✕', 'Retirer du bloc')}</span></div></li>`; }).join('');
     const autres = Object.keys(ELEM_ENC).filter(k => !e.elts.includes(k)).map(k => [`${i}:${k}`, ELEM_ENC[k] + (place.has(k) ? ' (déplacer ici)' : '')]);
-    const direct = estAction(e);   // un seul bouton d'action : pas de panneau à régler
+    const direct = estAction(e), sd = (cle, titre, h) => `<details class="rg-sd" data-sd="${cle}"${elOuverts.has(cle) ? ' open' : ''}><summary>${titre}</summary>${h}</details>`;   // un seul bouton d'action : pas de panneau à régler
     const corps = `<div class="rg-l2"><input type="text" ${D} data-f="titre" value="${esc(e.titre)}" placeholder="Titre (variables : {n} points affichés, {total} au total)" style="flex:1;min-width:150px" aria-label="Titre du bloc"></div>
       <div class="rg-l2">${e.pliable ? `<input type="text" ${D} data-f="ico" value="${esc(e.ico)}" placeholder="Icône (emoji ou symbole)" style="max-width:170px" aria-label="Icône du bouton">` : ''}</div>
       <div class="rg-l2">${ck('pliable', 'Afficher comme un bouton (décoché : bloc toujours visible)')}${ck('ouvD', 'Ouvert au démarrage')}</div>
-      ${direct ? '' : `<div class="rg-l2"><label>Ouvrir en même temps le bloc ${selectHtml(`${D} data-f="avec"`, [['', 'Aucun autre bloc'], ...cfg.encarts.filter(x => x.id !== e.id && !estAction(x)).map(x => [x.id, x.titre || x.id])], e.avec || '')}</label></div>`}
-      ${direct ? '' : `<div class="rg-l2">${ck('multi', 'Peut rester ouvert en même temps que d’autres blocs (à cocher sur chacun)')}</div>`}
-      ${direct ? '' : `<div class="rg-l2"><label>Le bloc s’ouvre ${selectHtml(`${D} data-f="ouv"`, Object.entries(OUV), e.ouv)}</label></div>`}
-      ${direct ? '' : `<div class="rg-l2"><label>Largeur du bloc ${num('larg', 800, 'auto', 80)} px</label><label>Hauteur ${num('haut', 1200, 'auto', 40)} px</label></div>`}
+      ${direct ? '' : sd('sd:' + e.id + ':ouv', 'Ouverture et taille', `<div class="rg-l2"><label>Ouvrir en même temps le bloc ${selectHtml(`${D} data-f="avec"`, [['', 'Aucun autre bloc'], ...cfg.encarts.filter(x => x.id !== e.id && !estAction(x)).map(x => [x.id, x.titre || x.id])], e.avec || '')}</label></div><div class="rg-l2">${ck('multi', 'Peut rester ouvert en même temps que d’autres blocs (à cocher sur chacun)')}</div><div class="rg-l2"><label>Le bloc s’ouvre ${selectHtml(`${D} data-f="ouv"`, Object.entries(OUV), e.ouv)}</label></div><div class="rg-l2"><label>Largeur du bloc ${num('larg', 800, 'auto', 80)} px</label><label>Hauteur ${num('haut', 1200, 'auto', 40)} px</label></div>`)}
       ${direct ? '' : e.elts.filter(k => ['liste', 'iti', 'prog'].includes(k)).map(k => boutonPanneau(k, !e.pliable)).join('') ? `<div class="rg-sous">Boutons dans ce bloc</div>${e.elts.filter(k => ['liste', 'iti', 'prog'].includes(k)).map(k => boutonPanneau(k, !e.pliable)).join('')}` : ''}
-      <div class="rg-sous">Cadre du bouton</div>
+      ${sd('sd:' + e.id + ':app', 'Apparence du bouton', `      <div class="rg-sous">Cadre</div>
       <div class="rg-l2">${ck('fond', 'Fond')}${coul('fondc', '#ffffff', 'Couleur du fond')}${ck('ombre', 'Ombre')}</div>
       <div class="rg-l2"><span>Bordure :</span>${ck('bh', 'haut')}${ck('bd', 'droite')}${ck('bb', 'bas')}${ck('bg', 'gauche')}</div>
       <div class="rg-l2">${coul('bordc', '#d5dbe3', 'Couleur de la bordure')}<label>Épaisseur <input type="number" min="0" max="6" ${D} data-f="borde" value="${e.borde}" style="width:60px"> px</label></div>
       <div class="rg-sous">Titre</div>
-      <div class="rg-l2">${ck('tGras', 'Gras')}${ck('tItal', 'Italique')}<label>Taille ${num('tTaille', 40, 'auto')} px</label><label>Couleur ${coul('tCoul', '#161616', 'Couleur du titre')}</label></div>
+      <div class="rg-l2">${ck('tGras', 'Gras')}${ck('tItal', 'Italique')}<label>Taille ${num('tTaille', 40, 'auto')} px</label><label>Couleur ${coul('tCoul', '#161616', 'Couleur du titre')}</label></div>`)}
       <div class="rg-sous">Contenu (dans l’ordre d’affichage)</div><ul>${els || '<li class="vide">Aucun élément : le bloc restera vide et caché.</li>'}</ul>${menuAjout('en' + i, autres, 'en-el-add', 'Ajouter un élément')}`;
     return `<li>${rgd('el', '', `data-e="enc:${e.id}"`, elOuverts.has('enc:' + e.id), `<span class="rg-nom">${esc(e.titre || 'Bloc sans titre')}</span>${GEAR}${btns}`, corps)}</li>`;
   }).join('');
@@ -1754,14 +1754,13 @@ function carteRegle(r, i) {
     ${r.si.map((k, j) => { const K = `${R} data-k="${j}"`; return `<div class="rg-l2">${selCol(`data-a="cc" ${K}`, k.c)}<select data-a="co" ${K} aria-label="Condition">${OPS.map(([v, t]) => `<option value="${v}"${v === k.op ? ' selected' : ''}>${t}</option>`).join('')}</select>${k.op === 'vide' || k.op === 'rempli' ? '' : `<input type="text" data-a="cv" ${K} value="${esc(k.v)}" placeholder="valeur" aria-label="Valeur">`}${btn('cdel', K, '✕', 'Retirer la condition')}</div>`; }).join('')}
     ${btn('cadd', R, '+ condition (ET)')}
     <div class="rg-sous">Alors</div>
-    <div class="rg-l2"><label><input type="checkbox" data-a="rc-on" ${R}${r.couleur ? ' checked' : ''}> Couleur</label><input type="color" data-a="rc" ${R} value="${r.couleur || '#e1000f'}"${r.couleur ? '' : ' disabled'} aria-label="Couleur">
-      <label><input type="checkbox" data-a="rf-on" ${R}${r.forme ? ' checked' : ''}> Forme</label>${selForme(`data-a="rf" ${R}`, r.forme || 'rond', !r.forme)}</div>
-    <div class="rg-l2"><label><input type="checkbox" data-a="rd-on" ${R}${r.bordc ? ' checked' : ''}> Bordure</label><input type="color" data-a="rdc" ${R} value="${r.bordc || '#161616'}"${r.bordc ? '' : ' disabled'} aria-label="Couleur de la bordure"><input type="number" min="0" max="8" data-a="rde" ${R} value="${r.bordc ? r.borde : ''}" placeholder="—"${r.bordc ? '' : ' disabled'} style="width:56px" aria-label="Épaisseur de la bordure"> px</div>
-    <div class="rg-l2"><label>Sur le point :</label><select data-a="rct" ${R} aria-label="Contenu du point"><option value=""${!r.contenu.t ? ' selected' : ''}>Rien</option><option value="emoji"${r.contenu.t === 'emoji' ? ' selected' : ''}>Un emoji ou un texte</option><option value="valeur"${r.contenu.t === 'valeur' ? ' selected' : ''}>La valeur d’une colonne</option></select>
-      ${r.contenu.t === 'emoji' ? `<input type="text" data-a="re" ${R} value="${esc(r.contenu.e)}" placeholder="ex. ✅" style="max-width:90px" aria-label="Emoji">` : r.contenu.t === 'valeur' ? selCol(`data-a="rcc" ${R}`, r.contenu.c) : ''}</div>
-    <div class="rg-l2"><label>Badge :</label><select data-a="rbt" ${R} aria-label="Badge"><option value=""${!r.bulle.t ? ' selected' : ''}>Aucune</option><option value="coin"${r.bulle.t === 'coin' ? ' selected' : ''}>Badge dans le coin du point</option></select>
-      ${r.bulle.t ? `<select data-a="rbs" ${R} aria-label="Contenu du badge"><option value=""${!r.bulle.src ? ' selected' : ''}>Texte fixe</option><option value="col"${r.bulle.src === 'col' ? ' selected' : ''}>Valeur d’une colonne</option></select>` + (r.bulle.src === 'col' ? selCol(`data-a="rbc" ${R}`, r.bulle.c) : `<input type="text" data-a="rbe" ${R} value="${esc(r.bulle.e)}" placeholder="ex. ! ou 3" style="max-width:150px" aria-label="Texte du badge">`) + `<input type="color" data-a="rbk" ${R} value="${r.bulle.couleur}" aria-label="Couleur du badge"><label><input type="checkbox" data-a="rbn" ${R}${r.bulle.nf ? ' checked' : ''}> Texte seul, sans fond</label>` + (r.bulle.nf ? '' : selectHtml(`data-a="rbf" ${R} aria-label="Forme du fond"`, [['carre', 'Fond carré'], ['arrondi', 'Fond arrondi'], ['rond', 'Fond rond']], r.bulle.f)) : ''}</div>
-    <div class="rg-l2"><label><input type="checkbox" data-a="rpu-on" ${R}${r.pulse.on ? ' checked' : ''}> Halo animé</label>${r.pulse.on ? `<input type="color" data-a="rpuc" ${R} value="${r.pulse.couleur}" aria-label="Couleur du halo"><select data-a="rpur" ${R} aria-label="Rythme du halo">${[['lent', 'Lent'], ['normal', 'Normal'], ['rapide', 'Rapide']].map(([v, t]) => `<option value="${v}"${r.pulse.rythme === v ? ' selected' : ''}>${t}</option>`).join('')}</select>` : ''}</div></div></details>`;
+    ${lig('Couleur', `<select data-a="rcm" ${R} aria-label="Couleur"><option value=""${r.couleur ? '' : ' selected'}>Inchangée</option><option value="perso"${r.couleur ? ' selected' : ''}>Personnalisée</option></select>${r.couleur ? `<input type="color" data-a="rc" ${R} value="${r.couleur}" aria-label="Couleur">` : ''}`)}
+    ${lig('Forme', selectHtml(`data-a="rf" ${R} aria-label="Forme"`, FORMES.map(f => [f, FORMES_LIB[f]]), r.forme, 'Inchangée'))}
+    ${lig('Bordure', `<select data-a="rdm" ${R} aria-label="Bordure"><option value=""${r.bordc ? '' : ' selected'}>Inchangée</option><option value="perso"${r.bordc ? ' selected' : ''}>Personnalisée</option></select>${r.bordc ? `<input type="color" data-a="rdc" ${R} value="${r.bordc}" aria-label="Couleur de la bordure"><input type="number" min="0" max="8" data-a="rde" ${R} value="${r.borde}" style="width:52px" aria-label="Épaisseur de la bordure"> px` : ''}`)}
+    ${lig('Sur le point', `<select data-a="rct" ${R} aria-label="Contenu du point"><option value=""${!r.contenu.t ? ' selected' : ''}>Rien</option><option value="emoji"${r.contenu.t === 'emoji' ? ' selected' : ''}>Emoji ou texte</option><option value="valeur"${r.contenu.t === 'valeur' ? ' selected' : ''}>Valeur d’une colonne</option></select>${r.contenu.t === 'emoji' ? `<input type="text" data-a="re" ${R} value="${esc(r.contenu.e)}" placeholder="ex. ✅" style="max-width:90px" aria-label="Emoji">` : r.contenu.t === 'valeur' ? selCol(`data-a="rcc" ${R}`, r.contenu.c) : ''}`)}
+    ${lig('Badge', `<select data-a="rbm" ${R} aria-label="Badge"><option value=""${!r.bulle.t ? ' selected' : ''}>Aucun</option><option value="texte"${r.bulle.t && r.bulle.src !== 'col' ? ' selected' : ''}>Texte fixe</option><option value="col"${r.bulle.t && r.bulle.src === 'col' ? ' selected' : ''}>Valeur d’une colonne</option></select>${r.bulle.t ? (r.bulle.src === 'col' ? selCol(`data-a="rbc" ${R}`, r.bulle.c) : `<input type="text" data-a="rbe" ${R} value="${esc(r.bulle.e)}" placeholder="ex. ! ou 3" style="max-width:100px" aria-label="Texte du badge">`) + `<input type="color" data-a="rbk" ${R} value="${r.bulle.couleur}" aria-label="Couleur du badge"><label><input type="checkbox" data-a="rbn" ${R}${r.bulle.nf ? ' checked' : ''}> Sans fond</label>` + (r.bulle.nf ? '' : selectHtml(`data-a="rbf" ${R} aria-label="Forme du fond"`, [['carre', 'Fond carré'], ['arrondi', 'Fond arrondi'], ['rond', 'Fond rond']], r.bulle.f)) : ''}`)}
+    ${lig('Halo animé', `<select data-a="rpum" ${R} aria-label="Halo animé"><option value=""${r.pulse.on ? '' : ' selected'}>Aucun</option>${[['lent', 'Lent'], ['normal', 'Normal'], ['rapide', 'Rapide']].map(([v, t]) => `<option value="${v}"${r.pulse.on && r.pulse.rythme === v ? ' selected' : ''}>${t}</option>`).join('')}</select>${r.pulse.on ? `<input type="color" data-a="rpuc" ${R} value="${r.pulse.couleur}" aria-label="Couleur du halo">` : ''}`)}
+  </div></div></details>`;
 }
 function blocSauvegarde() {
   return `<section><h3>Sauvegarde et partage des réglages</h3><p class="vide" style="font-size:12px;margin:0 0 6px">Exportez vos réglages sous forme de texte pour les conserver ou les copier dans un autre document ; importez un texte exporté pour l’appliquer ici.</p>
@@ -1855,7 +1854,6 @@ function blocEtiquette(k, titre) {
     <label>Couleur ${S('couleur', [['point', 'Identique au point'], ['fixe', 'Couleur fixe']], e.couleur)} ${e.couleur === 'fixe' ? `<input type="color" ${D} data-f="coul" value="${e.coul}" aria-label="Couleur">` : ''}</label>
     <label>Contenu ${S('contenu', [['point', 'Identique au point'], ['rien', 'Rien'], ['texte', 'Texte ou emoji fixe']].concat(k === 'liste' ? [['colonne', 'Valeur d’une colonne']] : []), e.contenu)}
       ${e.contenu === 'texte' ? `<input type="text" ${D} data-f="texte" value="${esc(e.texte)}" placeholder="ex. ● ou AF" style="max-width:110px" aria-label="Texte">` : e.contenu === 'colonne' ? `<select ${D} data-f="col"><option value="">Choisir…</option>${allCols.map(c => `<option value="${esc(c)}"${c === e.col ? ' selected' : ''}>${esc(libel(c))}</option>`).join('')}</select>` : ''}</label>
-    <label>Bordure ${S('bord', [['point', 'Identique au point'], ['perso', 'Personnalisée']], e.bord)} ${e.bord === 'perso' ? `<input type="color" ${D} data-f="bordc" value="${e.bordc}" aria-label="Couleur de la bordure"> <input type="number" min="0" max="8" ${D} data-f="borde" value="${e.borde}" style="width:56px" aria-label="Épaisseur"> px` : ''}</label>
     <label>Taille du symbole <input type="number" min="12" max="44" ${D} data-f="taille" value="${e.taille}"> px</label>`;
   return titre ? `<section><h3>${titre}</h3>${corps}</section>` : corps;
 }
@@ -2051,7 +2049,7 @@ modal.addEventListener('click', e => {
     case 'pi-add': cfg.prog.inds.push(nInd({ nom:'Nouvel indicateur' })); break;
     case 'pi-dup': { const c = JSON.parse(JSON.stringify(cfg.prog.inds[i])); c.nom = (c.nom || 'Indicateur') + ' (copie)'; c.o = true; cfg.prog.inds.splice(i + 1, 0, nInd(c)); break; }
     case 'bb-up': case 'bb-down': { const l = cfg.barre.boutons, vis = l.filter(x => x.on), p = vis.findIndex(x => x.id === b.dataset.e), q = vis[p + (a === 'bb-up' ? -1 : 1)]; if (p >= 0 && q) { const i2 = l.findIndex(x => x.id === b.dataset.e), j2 = l.indexOf(q); [l[i2], l[j2]] = [l[j2], l[i2]]; } break; }
-    case 'enc-add': { let n = cfg.encarts.length + 1; while (cfg.encarts.some(x => x.id === 'e' + n)) n++; cfg.encarts.push(nEncart({ id:'e' + n, titre:'Nouveau bloc' }, n)); break; }
+    case 'enc-add': { let n = cfg.encarts.length + 1; while (cfg.encarts.some(x => x.id === 'e' + n)) n++; cfg.encarts.push(nEncart({ id:'e' + n, titre:'Nouveau bloc' }, n)); elOuverts.add('enc:e' + n); break; }
     case 'en-el-add': { const [i, k] = b.dataset.e.split(':'), E = cfg.encarts[+i];   // ajouter un élément à un bloc (data-e = « n° du bloc:élément »), en le retirant du bloc où il était
       cfg.encarts.forEach(x => { x.elts = x.elts.filter(y => y !== k); }); E.elts.push(k); menuOuvert = null; break; }
     case 'menu': menuOuvert = menuOuvert === b.dataset.m ? null : b.dataset.m; dessiner(); return;
@@ -2076,19 +2074,17 @@ modal.addEventListener('change', e => {
   const g = t.dataset.g, i = +t.dataset.i, r = +t.dataset.r, k = +t.dataset.k, R = cfg.regles[r];
   switch (a) {
     case 'lib': listeDe(g)[i].nom = t.value; break;
-    case 'rbt': R.bulle.t = t.value; break;
-    case 'rbs': R.bulle.src = t.value; break;
+    case 'rbm': R.bulle.t = t.value ? 'coin' : ''; R.bulle.src = t.value === 'col' ? 'col' : ''; break;
     case 'rbc': R.bulle.c = t.value; break;
     case 'rbe': R.bulle.e = t.value; break;
     case 'rbk': R.bulle.couleur = t.value; break;
     case 'rbn': R.bulle.nf = t.checked; break;
     case 'rbf': R.bulle.f = t.value; break;
-    case 'rpu-on': R.pulse.on = t.checked; break;
+    case 'rpum': R.pulse.on = !!t.value; if (t.value) R.pulse.rythme = t.value; break;
     case 'rpuc': R.pulse.couleur = t.value; break;
-    case 'rpur': R.pulse.rythme = t.value; break;
     case 'defbc': cfg.defaut.bordc = t.value; break;
     case 'defbe': cfg.defaut.borde = Math.max(0, Math.min(8, t.value === '' ? 3 : +t.value || 0)); break;
-    case 'rd-on': R.bordc = t.checked ? '#161616' : ''; if (t.checked && !R.borde) R.borde = 3; break;
+    case 'rdm': R.bordc = t.value ? '#161616' : ''; if (t.value && !R.borde) R.borde = 3; break;
     case 'rdc': R.bordc = t.value; break;
     case 'rde': R.borde = Math.max(0, Math.min(8, t.value === '' ? 3 : +t.value || 0)); break;
     case 'eh': { const H = cfg.entetes[t.dataset.h]; H[t.dataset.f] = t.type === 'checkbox' ? t.checked : t.type === 'number' ? (+t.value || 0) : t.value; break; }
@@ -2121,9 +2117,8 @@ modal.addEventListener('change', e => {
     case 'defc': cfg.defaut.couleur = t.value; break;
     case 'deff': cfg.defaut.forme = t.value; break;
     case 'rnom': R.nom = t.value; break;
-    case 'rc-on': R.couleur = t.checked ? '#e1000f' : ''; break;
+    case 'rcm': R.couleur = t.value ? (R.couleur || '#e1000f') : ''; break;
     case 'rc': { R.couleur = t.value; const pin = t.closest && t.closest('details') && t.closest('details').querySelector('summary .pin'); if (pin) pin.style.background = t.value; } break;
-    case 'rf-on': R.forme = t.checked ? 'rond' : ''; break;
     case 'rf': R.forme = t.value; break;
     case 'rct': R.contenu.t = t.value; break;
     case 're': R.contenu.e = t.value; break;
@@ -2133,10 +2128,11 @@ modal.addEventListener('change', e => {
     case 'cv': R.si[k].v = t.value; break;
     default: return;
   }
-  sauver(['add', 'rc-on', 'rf-on', 'rct', 'cc', 'co', 'cn-on', 'cw-on', 'rbt', 'rbs', 'rbn', 'rpu-on', 'eh-txt-on', 'rd-on'].includes(a) || (a === 'eh' && t.dataset.f === 'fond') || (a === 'et' && ['couleur', 'contenu', 'bord'].includes(t.dataset.f)) || (a === 'pi' && ['forme', 'reste', 'grp', 'val'].includes(t.dataset.f)) || (a === 'pc' && t.dataset.f === 'op') || (a === 'fl' && ['type', 'tous', 'fond-on', 'coul-on'].includes(t.dataset.f)) || (a === 'st' && /-on$/.test(t.dataset.f)) || ((a === 'lie' || a === 'tb') && /-on$/.test(t.dataset.f)) || (a === 'ms' && ['style', 'rep'].includes(t.dataset.f)) || a === 'sec-type' || a === 'tb-h' || (a === 'lie' && ['table', 'mode', 'afficherVide', 'grp'].includes(t.dataset.f)) || (a === 'tb-c' && t.dataset.f === 'c'));
+  sauver(['add', 'rcm', 'rct', 'cc', 'co', 'cn-on', 'cw-on', 'rbm', 'rbn', 'rpum', 'eh-txt-on', 'rdm'].includes(a) || (a === 'eh' && t.dataset.f === 'fond') || (a === 'et' && ['couleur', 'contenu'].includes(t.dataset.f)) || (a === 'pi' && ['forme', 'reste', 'grp', 'val'].includes(t.dataset.f)) || (a === 'pc' && t.dataset.f === 'op') || (a === 'fl' && ['type', 'tous', 'fond-on', 'coul-on'].includes(t.dataset.f)) || (a === 'st' && /-on$/.test(t.dataset.f)) || ((a === 'lie' || a === 'tb') && /-on$/.test(t.dataset.f)) || (a === 'ms' && ['style', 'rep'].includes(t.dataset.f)) || a === 'sec-type' || a === 'tb-h' || (a === 'lie' && ['table', 'mode', 'afficherVide', 'grp'].includes(t.dataset.f)) || (a === 'tb-c' && t.dataset.f === 'c'));
 });
 modal.addEventListener('input', e => { const t = e.target; if (t.dataset && t.dataset.a === 'pk-q' && picker) { picker.q = t.value; const q = sansAccent(t.value); modal.querySelectorAll('.pk-item').forEach(x => { x.style.display = !q || x.dataset.lib.includes(q) ? '' : 'none'; }); } });
 modal.addEventListener('toggle', e => { const d = e.target; if (!d.matches || !d.matches('details.gen')) return; if (d.dataset.ok === 'el') { if (d.open) elOuverts.add(d.dataset.e); else elOuverts.delete(d.dataset.e); return; } const i = +d.dataset.i, k = d.dataset.ok, o = k === 'col' ? listeDe(d.dataset.g)[i] : k === 'sec' ? cfg.sections[i] : k === 'fl' ? cfg.filtres[i] : k === 'ms' ? cfg.messages[i] : k === 'pi' ? cfg.prog.inds[i] : null; if (o) o.o = d.open; }, true);
+modal.addEventListener('toggle', e => { const d = e.target; if (d.matches && d.matches('details.rg-sd')) { if (d.open) elOuverts.add(d.dataset.sd); else elOuverts.delete(d.dataset.sd); } }, true);
 modal.addEventListener('toggle', e => { const d = e.target; if (d.matches && d.matches('details.regle') && cfg.regles[+d.dataset.r]) cfg.regles[+d.dataset.r].o = d.open; }, true);
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && modal.classList.contains('ouvert')) fermerReglages(); });
 function boutonSecours() {
