@@ -311,7 +311,7 @@
 <aside id="fiche-panel" aria-label="Fiche du point" aria-hidden="true"></aside>
 
 <script>
-const VERSION = '170';
+const VERSION = '171';
 const peutModifier = !/[?&]readonly=(1|true)/i.test(location.search);
 const FORMES = ['rond','goutte','carre','losange','triangle'], FORMES_LIB = { rond:'Rond', goutte:'Goutte', carre:'Carré', losange:'Losange', triangle:'Triangle' }, SYMBOLES = { rond:'●', carre:'■', losange:'◆', triangle:'▲' };
 const pastille = (f, c, t, bc, be, tail) => `<span class="sw" style="width:${tail + 4}px"><span class="pin f-${f}${sombre(c) ? ' sombre' : ''}" style="background:${c};${bc ? (be === 0 ? 'border:0;' : `border:${Math.max(1, Math.round((be ?? 3) * tail / 30))}px solid ${bc};`) : ''}width:${tail}px;height:${tail}px;font-size:${String(t || '').length > 2 ? Math.round(tail * 0.36) : Math.round(tail * 0.55)}px"><span>${esc(t || '')}</span></span></span>`;
@@ -422,7 +422,8 @@ const nInd = i => {
     legPal:i.legPal !== false, texte:String(i.texte || ''), forme:i.forme === 'carres' ? 'carres' : 'barre', nb:Math.max(2, Math.min(20, Math.round(+i.nb) || 10)), reste:i.reste === true, couleurReste:hex(i.couleurReste) || '#e1000f', leg:i.leg !== false, val:['deux', 'ok', 'reste', 'rien'].includes(i.val) ? i.val : 'deux', etiq:i.etiq === true, libOk:String(i.libOk || ''), libReste:String(i.libReste || ''), paliers:pal };
 };
 const nProg = p => { p = p || {}; return { inds:(p.inds || []).map(nInd), tri:['nom', 'asc', 'desc'].includes(p.tri) ? p.tri : 'nom', masq:p.masq !== false, masqVide:p.masqVide !== false, masqZero:p.masqZero === true, clic:p.clic !== false }; };
-const norm = c => { c = c || {}; return { popup:(c.popup || []).map(nEntree), itiCols:(c.itiCols || []).map(nEntree), sections:(c.sections || []).map(nSec), regles:(c.regles || []).map(nRegle), defaut:nDef(c.defaut), entetes:{ popup:nEnt((c.entetes || {}).popup), fiche:nEnt((c.entetes || {}).fiche) }, encarts:normEncarts(c.encarts), disposition:nDisp(c.disposition), barre:nBarre(c.barre), messages:(c.messages || []).map(nMsg), recherche:nRech(c.recherche), styles:Object.fromEntries(Object.keys(STYLES_TXT).map(k => [k, nSt((c.styles || {})[k])])), filtres:(c.filtres || []).map(nFiltre), prog:nProg(c.prog), etiquettes:{ liste:nEtq((c.etiquettes || {}).liste), legende:nEtq((c.etiquettes || {}).legende) } }; };
+const triAncien = () => { const l = String(opts.tri_cols || '').split(',').filter(Boolean), p = opts.tri_col; if (!l.length) return []; if (p && l.includes(p)) return [p, ...l.filter(x => x !== p)]; return ['@nom', ...l]; };   // anciens réglages (colonnes cochées + tri au départ) → liste ordonnée ; '@nom' = le nom du point
+const norm = c => { c = c || {}; return { tri:Array.isArray(c.tri) ? [...new Set(c.tri.filter(x => typeof x === 'string' && x))] : triAncien(), triOn:typeof c.triOn === 'boolean' ? c.triOn : triAncien().length > 0, popup:(c.popup || []).map(nEntree), itiCols:(c.itiCols || []).map(nEntree), sections:(c.sections || []).map(nSec), regles:(c.regles || []).map(nRegle), defaut:nDef(c.defaut), entetes:{ popup:nEnt((c.entetes || {}).popup), fiche:nEnt((c.entetes || {}).fiche) }, encarts:normEncarts(c.encarts), disposition:nDisp(c.disposition), barre:nBarre(c.barre), messages:(c.messages || []).map(nMsg), recherche:nRech(c.recherche), styles:Object.fromEntries(Object.keys(STYLES_TXT).map(k => [k, nSt((c.styles || {})[k])])), filtres:(c.filtres || []).map(nFiltre), prog:nProg(c.prog), etiquettes:{ liste:nEtq((c.etiquettes || {}).liste), legende:nEtq((c.etiquettes || {}).legende) } }; };
 let opts = {}, cfg = norm(), lastRec = null, lastMap = null, labels = {}, types = {}, allCols = [], donnees = new Map(), tid = null, erreurAcces = '', labelsCharges = false, labelsT = {}, typesT = {}, visT = {}, refTabs = {}, lieeOuverte = false;
 let communeZone = null, recherche = '', premierChargement = true, idSelectionne = null, ficheId = null, sansGps = 0, regroupPrec = true, sigOpts = '', attente = null, optionsChargees = false, rechChamp = '', progFocus = null, sugIdx = -1, sugList = [], msgTimers = [], msgFile = [], msgCourant = null, msgSig = '', msgFin = null, aideT = null, sigFiltres = '', sigFiltresDef = '', etatFiltres = new Map(), filtresSecOuvert = true, sigStyles = '', filtresDefs = [], listeOuverte = false, sigAff = '', legOuverte = true, legCats = [];
 const marqueurs = new Map(), masques = new Set(), filtreSel = {}, etatSections = new Map();
@@ -801,8 +802,8 @@ function appliquerAffichage() {   // éléments affichés ou masqués, selon la 
 function devant(d) { return etiquetteHtml(d.style, cfg.etiquettes.liste, d.vals); }
 let triU = null;   // tri choisi par la personne dans la liste : { c, d } (sinon tri de départ du configurateur)
 const colNom = () => (lastMap && lastMap.nom) || '', libNom = () => colNom() ? libel(colNom()) : 'Nom du point';   // colonne choisie comme « Nom des points »
-const colsTri = () => String(opt('tri_cols', '')).split(',').filter(c => c && c !== colNom() && allCols.includes(c));
-const triEnCours = () => triU || { c:colsTri().includes(opt('tri_col', '')) ? opt('tri_col', '') : '', d:opt('tri_dir', 'asc') === 'desc' ? 'desc' : 'asc' };   // au départ : réglage du configurateur, sinon par nom
+const triListe = () => cfg.tri.filter(c => c === '@nom' || (c !== colNom() && allCols.includes(c))), triActif = () => cfg.triOn && triListe().length > 0, triCol = c => c === '@nom' ? '' : c;   // la liste ordonnée du configurateur (la 1re ligne = tri au départ) ; '' = par nom
+const triEnCours = () => triU || { c:triActif() ? triCol(triListe()[0]) : '', d:opt('tri_dir', 'asc') === 'desc' ? 'desc' : 'asc' };   // au départ : 1re ligne de la liste, sinon par nom
 function comparerListe(a, b, col, dir) {   // tri de la liste des points : nom, ou colonne choisie (ordre des choix de Grist, ou ordre saisi)
   const { c, d } = col === undefined ? triEnCours() : { c:col, d:dir }, sg = d === 'desc' ? -1 : 1, nom = String(a.nom).localeCompare(String(b.nom), 'fr');
   if (!c) return sg * nom;
@@ -815,9 +816,9 @@ function comparerListe(a, b, col, dir) {   // tri de la liste des points : nom, 
   return sg * r || nom;
 }
 function barreTri() {   // « Trier par » + flèche, en haut de la liste (colonnes proposées par le configurateur)
-  const cols = colsTri(); if (!cols.length) return '';
-  const { c, d } = triEnCours(), liste = [...new Set(cols.concat(c ? [c] : []))];
-  return `<div class="liste-tri"><label>Trier par <select data-tri="c" aria-label="Trier par"><option value=""${c ? '' : ' selected'}>${esc(libNom())}</option>${liste.map(k => `<option value="${esc(k)}"${k === c ? ' selected' : ''}>${esc(libel(k))}</option>`).join('')}</select></label><button type="button" data-tri="d" title="Inverser l’ordre" aria-label="Inverser l’ordre (actuellement ${d === 'desc' ? 'décroissant' : 'croissant'})">${d === 'desc' ? '↓' : '↑'}</button></div>`;
+  if (!triActif()) return '';
+  const { c, d } = triEnCours(), liste = [...new Set(triListe().map(triCol).concat(c ? [c] : []))];
+  return `<div class="liste-tri"><label>Trier par <select data-tri="c" aria-label="Trier par">${liste.map(k => `<option value="${esc(k)}"${k === c ? ' selected' : ''}>${esc(k ? libel(k) : libNom())}</option>`).join('')}</select></label><button type="button" data-tri="d" title="Inverser l’ordre" aria-label="Inverser l’ordre (actuellement ${d === 'desc' ? 'décroissant' : 'croissant'})">${d === 'desc' ? '↓' : '↑'}</button></div>`;
 }
 function majListe() {
   if (!listeOuverte) return;
@@ -1562,6 +1563,7 @@ const LISTES = [   // les listes modifiables de la configuration : où elle est,
   { up:'rc-up', down:'rc-down', del:'rc-del', l:() => cfg.recherche.cols, n:b => +b.dataset.i },
   { up:'pi-up', down:'pi-down', del:'pi-del', sure:1, l:() => cfg.prog.inds, n:b => +b.dataset.i },
   { up:'enc-up', down:'enc-down', del:'enc-del', l:() => cfg.encarts, n:b => +b.dataset.i },
+  { up:'tri-up', down:'tri-down', del:'tri-del', l:() => cfg.tri, n:b => +b.dataset.i },
   { up:'en-el-up', down:'en-el-down', del:'en-el-del', l:b => cfg.encarts[+b.dataset.e.split(':')[0]].elts, n:b => cfg.encarts[+b.dataset.e.split(':')[0]].elts.indexOf(b.dataset.e.split(':')[1]) }
 ];
 const listeDeBouton = b => { const L = LISTES.find(x => [x.up, x.down, x.del].includes(b.dataset.a)); if (!L) return null; const l = L.l(b), n = L.n(b); return n >= 0 && n < l.length ? { L, l, n } : null; };
@@ -1909,12 +1911,16 @@ function blocIti() {
     <section><details><summary>Avancé : service de calcul d’itinéraire</summary><label>Adresse du service de calcul d’itinéraire <input type="text" data-o="iti_url" value="${esc(opt('iti_url', 'https://data.geopf.fr/navigation/itineraire'))}"></label>
     <label>Ressource <input type="text" data-o="iti_resource" value="${esc(opt('iti_resource', 'bdtopo-osrm'))}"></label></details></section>`;
 }
-const blocTri = () => `<section><h3>Tri de la liste des points</h3>
-    <p class="vide" style="font-size:12px;margin:0">La liste est triée par nom. Choisissez le tri de départ parmi les colonnes cochées ci-dessous (« croissant » suit l’ordre des choix dans Grist pour une colonne de type Choix) ; aucune case cochée : pas de « Trier par ». Pour une colonne de type Choix, l’ordre des choix dans Grist est utilisé ; sinon l’ordre est alphabétique, numérique ou par date. Les valeurs vides sont à la fin.</p>
-    <div class="rg-l2"><label>Trier au départ par ${selectHtml('data-o="tri_col"', colsTri().map(c => [c, libel(c)]), colsTri().includes(opt('tri_col', '')) ? opt('tri_col', '') : '', libNom())}</label><label>Sens ${selectHtml('data-o="tri_dir"', [['asc', 'Croissant (A → Z, 0 → 9)'], ['desc', 'Décroissant (Z → A, 9 → 0)']], opt('tri_dir', 'asc'))}</label></div>
-    <div class="rg-sous">Colonnes proposées dans la liste « Trier par »</div>
-    <div class="rg-cols" style="max-height:180px;overflow:auto">${allCols.filter(c => c !== colNom()).map(c => `<label style="display:block"><input type="checkbox" data-a="trc" data-c="${esc(c)}"${colsTri().includes(c) ? ' checked' : ''}> ${esc(libel(c))}</label>`).join('')}</div>
-</section>`;   // tri de départ de la liste des points
+const blocTri = () => {
+  const L = triListe(), reste = [['@nom', libNom()], ...allCols.filter(c => c !== colNom()).map(c => [c, libel(c)])].filter(([c]) => !L.includes(c));
+  const lignes = L.map((c, i) => { const X = `data-i="${i}"`; return `<li><div class="rg-simple"><span class="rg-nom">${esc(c === '@nom' ? libNom() : libel(c))}</span><span class="rg-btns">${btn('tri-up', X, '▲', 'Monter')}${btn('tri-down', X, '▼', 'Descendre')}${btn('tri-del', X, '✕', 'Retirer')}</span></div></li>`; }).join('');
+  return `<section><h3>Tri de la liste des points</h3>
+    <p class="vide" style="font-size:12px;margin:0 0 6px">La liste est triée par nom. Cochez la case pour proposer un menu « Trier par » aux utilisateurs.</p>
+    <label><input type="checkbox" data-a="tri-on"${cfg.triOn ? ' checked' : ''}> Proposer un menu « Trier par » dans la liste</label>
+    ${cfg.triOn ? `<p class="vide" style="font-size:12px;margin:6px 0 2px">La première ligne est le tri au départ.</p><ul>${lignes || '<li class="vide">Aucune colonne : la liste reste triée par nom.</li>'}</ul>${menuAjout('tri', reste, 'tri-add', 'Ajouter une colonne')}
+    ${lig('Sens', selectHtml('data-o="tri_dir" style="max-width:240px"', [['asc', 'Croissant (A → Z, 0 → 9)'], ['desc', 'Décroissant (Z → A, 9 → 0)']], opt('tri_dir', 'asc')))}` : ''}
+  </section>`;
+};   // tri de départ de la liste des points
 function blocPointsPlus() {   // regroupement, taille des points, liste des points
   return `<section><h3>Taille et regroupement</h3>
     <label>Taille des points <input type="number" min="16" max="48" data-o="taille" value="${+opt('taille', 30)}"> px</label>
@@ -1964,7 +1970,7 @@ const AIDES_ONGLET = {
   general:'Aides au survol, police, et export des réglages. Les autres réglages se trouvent dans l’onglet de l’élément concerné.' }; const avertOnglet = () => ({ points: cfg.regles.filter(r => !regleActive(r)).length, filtres: cfg.filtres.filter(f => !f.c).length, prog: cfg.prog.inds.filter(warnInd).length, messages: cfg.messages.filter(m => m.actif && !m.texte.trim()).length, fiche: cfg.sections.filter(x => x.type === 'lie' ? (!x.lie.table || !x.lie.cle || !x.lie.cols.some(c => c.c)) : x.type === 'tableau' ? !x.tab.rows.length : !x.cols.length).length });
 function majCfgClasses() { const b = document.body; if (b && b.classList) b.classList.toggle('cfg-large', modal.classList.contains('ouvert') && !modal.classList.contains('reduit')); }
 const cleLib = ks => ks.map(k => (LIB[k] || [])[0]).filter(Boolean);   // réglages (hors cfg) remis à zéro par « Réinitialiser cet onglet »
-const CLES_ONGLET = { points:['taille', 'regroupement', 'distance_m', 'tri_cols', 'tri_col', 'tri_dir', ...cleLib(['liste']), 'lib_liste2', 'ico_liste', 'ico_liste2', 'ouv_liste'], popup:['larg_popup', 'haut_popup', 'larg_noms', 'pn_taille', 'pn_fonte', 'pn_coul_on', 'pn_coul', 'pv_taille', 'pv_fonte', 'pv_coul_on', 'pv_coul'],
+const CLES_ONGLET = { points:['taille', 'regroupement', 'distance_m', 'tri_dir', ...cleLib(['liste']), 'lib_liste2', 'ico_liste', 'ico_liste2', 'ouv_liste'], popup:['larg_popup', 'haut_popup', 'larg_noms', 'pn_taille', 'pn_fonte', 'pn_coul_on', 'pn_coul', 'pv_taille', 'pv_fonte', 'pv_coul_on', 'pv_coul'],
   fiche:['larg_fiche', 'taille_fiche', 'larg_noms', 'ouverture', 'fn_taille', 'fn_fonte', 'fn_coul_on', 'fn_coul', 'fv_taille', 'fv_fonte', 'fv_coul_on', 'fv_coul'], filtres:['pos_commune', 'commune_filtre', 'commune_contour', 'liste_max', 'sug_on', 'sug_max', 'sug_min', ...cleLib(['q', 'filtres', 'commune']), 'ico_filtres', 'aide_q'],
   legende:['taille_legende', 'larg_pop_leg', 'haut_pop_leg', ...cleLib(['legende']), 'ico_legende', 'ouv_legende'], iti:['iti_lib_dep', 'iti_lib_arr', 'iti_ph', 'iti_niveau', 'iti_col', 'iti_lib_opt1', 'iti_lib_opt2', 'iti_lib_opt', 'iti_lib_tous', 'iti_risque', 'iti_lib_valider', 'iti_lib_exp1', 'iti_lib_exp2', 'iti_url', 'iti_resource', 'iti_titre', 'iti_avert', 'iti_avert_pied', ...cleLib(['iti']), 'ico_iti', 'aide_iti'],
   prog:[...cleLib(['prog']), 'ico_prog', 'prog_titre'], general:['police', 'style_grist', 'aide_on', 'aide_delai', 'aide_taille', 'aide_fond', 'aide_coul'] };
@@ -2015,7 +2021,7 @@ modal.addEventListener('click', e => {
     b.dataset.arme = '1'; b.dataset.txt = b.textContent; b.textContent = 'Confirmer ?'; b.classList.add('danger');
     setTimeout(() => { delete b.dataset.arme; b.textContent = b.dataset.txt; b.classList.remove('danger'); }, 3000); return false;
   };
-  const fait = actionListe(a, b, sure); if (fait === null) return; if (fait) { sauver(); return; }
+  const fait = actionListe(a, b, sure); if (fait === null) return; if (fait) { if (/^tri-/.test(a)) triU = null; sauver(); return; }
   switch (a) {
     case 'fermer': fermerReglages(); return;
     case 'reduire': modal.classList.toggle('reduit'); majCfgClasses(); return;
@@ -2027,7 +2033,7 @@ modal.addEventListener('click', e => {
     case 'exp': { const o = {}; Object.keys(opts).forEach(x => { if (x !== 'cfg' && x !== '_maj') o[x] = opts[x]; }); const ta = modal.querySelector('#rg-exp'); ta.value = JSON.stringify({ cifi:'configuration', version:VERSION, cfg, options:o }); ta.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e) { /* copie manuelle */ } etat(ok ? '✓ Réglages exportés et copiés' : 'Réglages exportés : copiez le texte'); return; }
     case 'imp': { let o; try { o = JSON.parse(modal.querySelector('#rg-imp').value); } catch (e) { etat('⚠ Texte non reconnu'); return; } if (!o || o.cifi !== 'configuration' || !o.cfg) { etat('⚠ Ce texte n’est pas une configuration de ce widget'); return; } if (!sure()) return; cfg = norm(o.cfg); Object.keys(opts).filter(x => x !== 'cfg').forEach(x => { delete opts[x]; }); Object.assign(opts, optionsSures(o.options)); break; }
     case 'reset': { if (!sure()) return; const o = onglet;
-      if (o === 'points') { cfg.regles = []; cfg.defaut = nDef({}); } else if (o === 'popup') { cfg.popup = []; cfg.entetes.popup = nEnt({}); } else if (o === 'fiche') { cfg.sections = []; cfg.entetes.fiche = nEnt({}); } else if (o === 'iti') { cfg.itiCols = []; }
+      if (o === 'points') { cfg.regles = []; cfg.defaut = nDef({}); cfg.tri = []; cfg.triOn = false; } else if (o === 'popup') { cfg.popup = []; cfg.entetes.popup = nEnt({}); } else if (o === 'fiche') { cfg.sections = []; cfg.entetes.fiche = nEnt({}); } else if (o === 'iti') { cfg.itiCols = []; }
       else if (o === 'encarts') { cfg.encarts = normEncarts(null); cfg.disposition = nDisp(); }
       else if (o === 'filtres') { cfg.filtres = []; cfg.recherche = nRech({}); } else if (o === 'messages') cfg.messages = []; else if (o === 'prog') cfg.prog = nProg({}); else if (o === 'barre') cfg.barre = nBarre({});
       if (o === 'legende') cfg.etiquettes.legende = nEtq({}); if (o === 'points') cfg.etiquettes.liste = nEtq({});
@@ -2050,6 +2056,7 @@ modal.addEventListener('click', e => {
     case 'pi-dup': { const c = JSON.parse(JSON.stringify(cfg.prog.inds[i])); c.nom = (c.nom || 'Indicateur') + ' (copie)'; c.o = true; cfg.prog.inds.splice(i + 1, 0, nInd(c)); break; }
     case 'bb-up': case 'bb-down': { const l = cfg.barre.boutons, vis = l.filter(x => x.on), p = vis.findIndex(x => x.id === b.dataset.e), q = vis[p + (a === 'bb-up' ? -1 : 1)]; if (p >= 0 && q) { const i2 = l.findIndex(x => x.id === b.dataset.e), j2 = l.indexOf(q); [l[i2], l[j2]] = [l[j2], l[i2]]; } break; }
     case 'enc-add': { let n = cfg.encarts.length + 1; while (cfg.encarts.some(x => x.id === 'e' + n)) n++; cfg.encarts.push(nEncart({ id:'e' + n, titre:'Nouveau bloc' }, n)); elOuverts.add('enc:e' + n); break; }
+    case 'tri-add': { const c = b.dataset.e; if (c && !cfg.tri.includes(c)) cfg.tri.push(c); triU = null; menuOuvert = null; break; }
     case 'en-el-add': { const [i, k] = b.dataset.e.split(':'), E = cfg.encarts[+i];   // ajouter un élément à un bloc (data-e = « n° du bloc:élément »), en le retirant du bloc où il était
       cfg.encarts.forEach(x => { x.elts = x.elts.filter(y => y !== k); }); E.elts.push(k); menuOuvert = null; break; }
     case 'menu': menuOuvert = menuOuvert === b.dataset.m ? null : b.dataset.m; dessiner(); return;
@@ -2104,7 +2111,7 @@ modal.addEventListener('change', e => {
     case 'fl': { const F = cfg.filtres[+t.dataset.i], f = t.dataset.f; if (F) { if (f === 'fond-on') F.fond = t.checked ? '#fff3bf' : ''; else if (f === 'coul-on') F.coul = t.checked ? '#161616' : ''; else if (f === 'fonte') { F.gras = t.value.includes('g'); F.ital = t.value.includes('i'); } else if (f === 'bouton') F.bouton = t.value === '1'; else if (t.type === 'checkbox') F[f] = t.checked; else F[f] = t.value; } break; }
     case 'st': { const X = cfg.styles[t.dataset.sk], f = t.dataset.f; if (f === 'coul-on') X.coul = t.checked ? '#161616' : ''; else if (f === 'fond-on') X.fond = t.checked ? '#e8eef7' : ''; else if (f === 'taille') X.taille = Math.max(0, Math.min(40, +t.value || 0)); else if (f === 'fonte') { X.gras = t.value.includes('g'); X.ital = t.value.includes('i'); } else if (t.type === 'checkbox') X[f] = t.checked; else X[f] = t.value; break; }
     case 'pg': { cfg.prog[t.dataset.f] = t.type === 'checkbox' ? t.checked : t.value; break; }
-    case 'trc': { const s = new Set(colsTri()); if (t.checked) s.add(t.dataset.c); else s.delete(t.dataset.c); opts.tri_cols = [...s].join(','); triU = null; break; }
+    case 'tri-on': cfg.triOn = t.checked; if (t.checked && !cfg.tri.length) cfg.tri.push('@nom'); triU = null; break;
     case 'pi': { const X = cfg.prog.inds[+t.dataset.i], f = t.dataset.f; if (X) { if (f === 'legPal' || f === 'reste' || f === 'leg' || f === 'etiq') X[f] = t.checked; else X[f] = t.value; } break; }
     case 'pp': { const X = cfg.prog.inds[+t.dataset.i]; if (X) { const q = X.paliers[+t.dataset.j]; if (t.dataset.f === 'de') q.de = Math.max(0, Math.min(1000, +t.value || 0)); else q.couleur = t.value; X.paliers.sort((u, v) => u.de - v.de); X.paliers[0].de = 0; } break; }
     case 'disp': cfg.disposition[t.dataset.f] = t.type === 'checkbox' ? t.checked : t.type === 'number' ? (+t.value ? Math.max(+t.min, Math.min(+t.max, +t.value)) : 0) : t.value; break;
@@ -2128,7 +2135,7 @@ modal.addEventListener('change', e => {
     case 'cv': R.si[k].v = t.value; break;
     default: return;
   }
-  sauver(['add', 'rcm', 'rct', 'cc', 'co', 'cn-on', 'cw-on', 'rbm', 'rbn', 'rpum', 'eh-txt-on', 'rdm'].includes(a) || (a === 'eh' && t.dataset.f === 'fond') || (a === 'et' && ['couleur', 'contenu'].includes(t.dataset.f)) || (a === 'pi' && ['forme', 'reste', 'grp', 'val'].includes(t.dataset.f)) || (a === 'pc' && t.dataset.f === 'op') || (a === 'fl' && ['type', 'tous', 'fond-on', 'coul-on'].includes(t.dataset.f)) || (a === 'st' && /-on$/.test(t.dataset.f)) || ((a === 'lie' || a === 'tb') && /-on$/.test(t.dataset.f)) || (a === 'ms' && ['style', 'rep'].includes(t.dataset.f)) || a === 'sec-type' || a === 'tb-h' || (a === 'lie' && ['table', 'mode', 'afficherVide', 'grp'].includes(t.dataset.f)) || (a === 'tb-c' && t.dataset.f === 'c'));
+  sauver(['add', 'tri-on', 'rcm', 'rct', 'cc', 'co', 'cn-on', 'cw-on', 'rbm', 'rbn', 'rpum', 'eh-txt-on', 'rdm'].includes(a) || (a === 'eh' && t.dataset.f === 'fond') || (a === 'et' && ['couleur', 'contenu'].includes(t.dataset.f)) || (a === 'pi' && ['forme', 'reste', 'grp', 'val'].includes(t.dataset.f)) || (a === 'pc' && t.dataset.f === 'op') || (a === 'fl' && ['type', 'tous', 'fond-on', 'coul-on'].includes(t.dataset.f)) || (a === 'st' && /-on$/.test(t.dataset.f)) || ((a === 'lie' || a === 'tb') && /-on$/.test(t.dataset.f)) || (a === 'ms' && ['style', 'rep'].includes(t.dataset.f)) || a === 'sec-type' || a === 'tb-h' || (a === 'lie' && ['table', 'mode', 'afficherVide', 'grp'].includes(t.dataset.f)) || (a === 'tb-c' && t.dataset.f === 'c'));
 });
 modal.addEventListener('input', e => { const t = e.target; if (t.dataset && t.dataset.a === 'pk-q' && picker) { picker.q = t.value; const q = sansAccent(t.value); modal.querySelectorAll('.pk-item').forEach(x => { x.style.display = !q || x.dataset.lib.includes(q) ? '' : 'none'; }); } });
 modal.addEventListener('toggle', e => { const d = e.target; if (!d.matches || !d.matches('details.gen')) return; if (d.dataset.ok === 'el') { if (d.open) elOuverts.add(d.dataset.e); else elOuverts.delete(d.dataset.e); return; } const i = +d.dataset.i, k = d.dataset.ok, o = k === 'col' ? listeDe(d.dataset.g)[i] : k === 'sec' ? cfg.sections[i] : k === 'fl' ? cfg.filtres[i] : k === 'ms' ? cfg.messages[i] : k === 'pi' ? cfg.prog.inds[i] : null; if (o) o.o = d.open; }, true);
