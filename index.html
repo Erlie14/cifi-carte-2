@@ -152,7 +152,7 @@
   .fiche dl { font-size:var(--fs-popup,13px); } .fp-corps dl { font-size:var(--fs-fiche,14px); }
   .fiche h3 { font-size:calc(var(--fs-popup,13px) + 3px); } .fp-tete h2 { font-size:calc(var(--fs-fiche,14px) + 4px); }
   dt.i { font-style:italic; }
-  .rg-lg { gap:6px; margin:4px 0; } .rg-lt { flex:0 0 78px; font-size:12px; } .rg-lg select { max-width:150px; } .rg-lg input[type=text] { min-width:70px; }
+  .rg-lg { gap:6px; margin:4px 0; font-size:12px; } .rg-lt { flex:0 0 78px; font-size:12px; } .rg-lg select { max-width:150px; } .rg-lg input[type=text] { min-width:70px; }
   .rg-sd > summary { cursor:pointer; font-size:12px; font-weight:700; color:var(--muted); text-transform:uppercase; margin:10px 0 2px; } .rg-sd[open] > summary { margin-bottom:4px; }
   .rg-l2 label { display:inline-flex; align-items:center; gap:3px; margin:0; }
   .commune input { width:220px; box-sizing:border-box; }
@@ -311,7 +311,7 @@
 <aside id="fiche-panel" aria-label="Fiche du point" aria-hidden="true"></aside>
 
 <script>
-const VERSION = '169';
+const VERSION = '170';
 const peutModifier = !/[?&]readonly=(1|true)/i.test(location.search);
 const FORMES = ['rond','goutte','carre','losange','triangle'], FORMES_LIB = { rond:'Rond', goutte:'Goutte', carre:'Carré', losange:'Losange', triangle:'Triangle' }, SYMBOLES = { rond:'●', carre:'■', losange:'◆', triangle:'▲' };
 const pastille = (f, c, t, bc, be, tail) => `<span class="sw" style="width:${tail + 4}px"><span class="pin f-${f}${sombre(c) ? ' sombre' : ''}" style="background:${c};${bc ? (be === 0 ? 'border:0;' : `border:${Math.max(1, Math.round((be ?? 3) * tail / 30))}px solid ${bc};`) : ''}width:${tail}px;height:${tail}px;font-size:${String(t || '').length > 2 ? Math.round(tail * 0.36) : Math.round(tail * 0.55)}px"><span>${esc(t || '')}</span></span></span>`;
@@ -1760,7 +1760,7 @@ function carteRegle(r, i) {
     ${lig('Sur le point', `<select data-a="rct" ${R} aria-label="Contenu du point"><option value=""${!r.contenu.t ? ' selected' : ''}>Rien</option><option value="emoji"${r.contenu.t === 'emoji' ? ' selected' : ''}>Emoji ou texte</option><option value="valeur"${r.contenu.t === 'valeur' ? ' selected' : ''}>Valeur d’une colonne</option></select>${r.contenu.t === 'emoji' ? `<input type="text" data-a="re" ${R} value="${esc(r.contenu.e)}" placeholder="ex. ✅" style="max-width:90px" aria-label="Emoji">` : r.contenu.t === 'valeur' ? selCol(`data-a="rcc" ${R}`, r.contenu.c) : ''}`)}
     ${lig('Badge', `<select data-a="rbm" ${R} aria-label="Badge"><option value=""${!r.bulle.t ? ' selected' : ''}>Aucun</option><option value="texte"${r.bulle.t && r.bulle.src !== 'col' ? ' selected' : ''}>Texte fixe</option><option value="col"${r.bulle.t && r.bulle.src === 'col' ? ' selected' : ''}>Valeur d’une colonne</option></select>${r.bulle.t ? (r.bulle.src === 'col' ? selCol(`data-a="rbc" ${R}`, r.bulle.c) : `<input type="text" data-a="rbe" ${R} value="${esc(r.bulle.e)}" placeholder="ex. ! ou 3" style="max-width:100px" aria-label="Texte du badge">`) + `<input type="color" data-a="rbk" ${R} value="${r.bulle.couleur}" aria-label="Couleur du badge"><label><input type="checkbox" data-a="rbn" ${R}${r.bulle.nf ? ' checked' : ''}> Sans fond</label>` + (r.bulle.nf ? '' : selectHtml(`data-a="rbf" ${R} aria-label="Forme du fond"`, [['carre', 'Fond carré'], ['arrondi', 'Fond arrondi'], ['rond', 'Fond rond']], r.bulle.f)) : ''}`)}
     ${lig('Halo animé', `<select data-a="rpum" ${R} aria-label="Halo animé"><option value=""${r.pulse.on ? '' : ' selected'}>Aucun</option>${[['lent', 'Lent'], ['normal', 'Normal'], ['rapide', 'Rapide']].map(([v, t]) => `<option value="${v}"${r.pulse.on && r.pulse.rythme === v ? ' selected' : ''}>${t}</option>`).join('')}</select>${r.pulse.on ? `<input type="color" data-a="rpuc" ${R} value="${r.pulse.couleur}" aria-label="Couleur du halo">` : ''}`)}
-  </div></div></details>`;
+  </div></details>`;
 }
 function blocSauvegarde() {
   return `<section><h3>Sauvegarde et partage des réglages</h3><p class="vide" style="font-size:12px;margin:0 0 6px">Exportez vos réglages sous forme de texte pour les conserver ou les copier dans un autre document ; importez un texte exporté pour l’appliquer ici.</p>
