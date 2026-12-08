@@ -311,7 +311,7 @@
 <aside id="fiche-panel" aria-label="Fiche du point" aria-hidden="true"></aside>
 
 <script>
-const VERSION = '174';
+const VERSION = '175';
 const peutModifier = !/[?&]readonly=(1|true)/i.test(location.search);
 const FORMES = ['rond','goutte','carre','losange','triangle'], FORMES_LIB = { rond:'Rond', goutte:'Goutte', carre:'Carré', losange:'Losange', triangle:'Triangle' }, SYMBOLES = { rond:'●', carre:'■', losange:'◆', triangle:'▲' };
 const pastille = (f, c, t, bc, be, tail) => `<span class="sw" style="width:${tail + 4}px"><span class="pin f-${f}${sombre(c) ? ' sombre' : ''}" style="background:${c};${bc ? (be === 0 ? 'border:0;' : `border:${Math.max(1, Math.round((be ?? 3) * tail / 30))}px solid ${bc};`) : ''}width:${tail}px;height:${tail}px;font-size:${String(t || '').length > 2 ? Math.round(tail * 0.36) : Math.round(tail * 0.55)}px"><span>${esc(t || '')}</span></span></span>`;
@@ -914,6 +914,15 @@ function appliquerFiltres() {
   nbVis = n; nbTot = marqueurs.size; majTitres();
   majListe(); if (progOuvert) progDessiner();
 }
+// Badge « cases » : une valeur de la forme « cases:VR_ » (calculée dans Grist) devient une rangée de petites cases.
+// V = coche verte, R = coche rouge, N = coche grise, _ = case vide. Toute autre valeur reste du texte simple.
+const CASES_COUL = { V:'#18753C', R:'#CE0500', N:'#666666', _:'#929292' };
+function badgeHtml(txt) {
+  const m = /^cases:([VRN_]{1,12})$/.exec(String(txt ?? ''));
+  if (!m) return esc(txt);
+  return '<span style="display:inline-flex;gap:1px;vertical-align:middle">' + [...m[1]].map(c => { const k = CASES_COUL[c];
+    return `<svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true"><rect x="1" y="1" width="14" height="14" rx="2" fill="#fff" stroke="${k}" stroke-width="2"/>${c === '_' ? '' : `<path d="M4 8.5l2.5 2.5L12 5" fill="none" stroke="${k}" stroke-width="2.2"/>`}</svg>`; }).join('') + '</span>';
+}
 function icone(d, sel) {
   const t = +opt('taille', 30) || 30, s = d.style, c = s.contenu, g = s.forme === 'goutte', b = s.bulle, p = s.pulse;
   const signal = opt('sel_signal', 'contour'), couleurSel = coul(opt('sel_couleur', '')) || '#000091';
@@ -923,7 +932,7 @@ function icone(d, sel) {
   if (p) avant += `<span class="pulse" style="--bc:${p.couleur};width:${t}px;height:${t}px;animation-duration:${({ lent:2.6, normal:1.6, rapide:0.9 })[p.rythme] || 1.6}s"></span>`;
   if (b) {
     const fond = b.nf ? `background:none;border:0;box-shadow:none;color:${b.couleur};text-shadow:-1px 0 #fff,1px 0 #fff,0 -1px #fff,0 1px #fff` : `background:${b.couleur};color:${sombre(b.couleur) ? '#161616' : '#fff'};border-radius:${{ carre:'0', arrondi:'6px', rond:'999px' }[b.f] || '0'}`;
-    if (b.t === 'coin') apres = `<span class="bul coin" style="${fond}">${esc(b.txt)}</span>`;
+    if (b.t === 'coin') apres = `<span class="bul coin" style="${fond}">${badgeHtml(b.txt)}</span>`;
   }
   return L.divIcon({ className:'', iconSize:[t,t], iconAnchor: g ? [t/2, Math.round(t * 1.2)] : [t/2, t/2], popupAnchor: g ? [0, -Math.round(t * 1.25)] : [0, -t/2],
     html: avant + `<div class="pin f-${s.forme}${contour ? ' sel' : ''}${sombre(s.couleur) ? ' sombre' : ''}" style="--sel:${couleurSel};background:${s.couleur};${s.forme !== 'triangle' ? `border:${s.borde}px solid ${s.bordc};` : ''}width:${t}px;height:${t}px;font-size:${c.length > 2 ? 10 : Math.round(t * 0.5)}px"><span>${esc(c)}</span></div>` + apres });
