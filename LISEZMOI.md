@@ -4,7 +4,7 @@ Widget personnalisé (Leaflet) qui affiche sur une carte les lignes d'une table 
 
 Le dossier ne contient **aucune donnée** : uniquement des fichiers statiques (HTML, JavaScript, CSS). Les données restent dans Grist.
 
-Version décrite ici : **165**. Elle a été testée avec des données fictives et un simulateur (voir `DEVELOPPEUR.md`) ; un essai réel dans votre Grist reste nécessaire avant tout usage.
+Version décrite ici : **168**. Elle a été testée avec des données fictives et un simulateur (voir `DEVELOPPEUR.md`) ; un essai réel dans votre Grist reste nécessaire avant tout usage.
 
 ---
 
@@ -63,12 +63,12 @@ Si la configuration ne s'ouvre pas, c'est qu'elle est réservée aux personnes a
 ### Les onglets de la configuration
 | Onglet | À quoi il sert |
 |---|---|
-| **Points** | style par défaut, règles de couleur / forme / contenu / pastille / signal, taille, regroupement, liste des points (noms, pastille, tri), point sélectionné |
+| **Points** | style par défaut, règles de couleur / forme / contenu / symbole / badge / halo, taille, regroupement, liste des points (noms, symbole, tri), point sélectionné |
 | **Popup** | colonnes affichées au clic sur un point |
 | **Fiche** | sections de la fiche détaillée : listes de colonnes ou tableaux liés (lignes d'une autre table) |
 | **Filtres** | recherche par nom, recherche de commune, filtres (cases, boutons, curseurs, listes), compteur |
 | **Légende** | titre, tailles, aspect de la légende |
-| **Encarts** | où se placent les éléments sur la carte : chaque encart est un bouton (titre, icône) qui ouvre un panneau |
+| **Blocs** | où se placent les éléments sur la carte : chaque bloc est un bouton (titre, icône) qui ouvre un volet |
 | **Messages** | bandeaux temporaires affichés sur la carte |
 | **Progression** | suivi d'objectifs : barres alimentées par une table Grist (Grist calcule, le widget dessine) |
 | **Itinéraire** | titre du volet, avertissements, départ par position |
@@ -76,7 +76,7 @@ Si la configuration ne s'ouvre pas, c'est qu'elle est réservée aux personnes a
 | **Général** | aides au survol, police, style de Grist, export et import de la configuration |
 
 Principes à retenir :
-- **Un bouton se règle là où il se trouve** : dans l'encart (titre, icône) ou dans la barre de boutons (symbole, nom). Pour un panneau d'encart contenant plusieurs éléments, les textes de ses boutons se règlent dans l'encart (« Boutons dans ce panneau »).
+- **Un bouton se règle là où il se trouve** : dans le bloc (titre, icône) ou dans la barre de boutons (symbole, nom). Pour un panneau d'encart contenant plusieurs éléments, les textes de ses boutons se règlent dans l'encart (« Boutons dans ce panneau »).
 - **Glisser-déposer** : dans la configuration, les lignes repliables (colonnes, règles, filtres, sections, indicateurs…) se réordonnent en les glissant ; les boutons ▲ ▼ restent disponibles. Retirer une règle, un filtre, une section ou un indicateur demande une confirmation en deux clics.
 - **Réinitialiser** : chaque onglet a son bouton « Réinitialiser cet onglet ».
 - **Exporter / importer** : l'onglet Général permet de copier la configuration (texte) et de la coller dans un autre widget, pour réutiliser un même paramétrage.
@@ -85,7 +85,7 @@ Principes à retenir :
 ### Suivi d'objectifs (progression)
 Créez dans Grist une table (souvent une table de synthèse) qui calcule les valeurs ; le widget les dessine. Pour chaque indicateur on choisit la table, la colonne du nom de la barre, la colonne de la valeur, les paliers de couleur ou une couleur unique, et la légende. Le format d'affichage suit celui de la colonne dans Grist (pourcentage ou nombre). Un bouton permet de ne garder sur la carte que les points d'une barre choisie.
 
-### Itinéraire de mission
+### Itinéraire
 On ajoute des points à l'itinéraire depuis leur popup ou leur fiche, on choisit départ et arrivée (adresse ou position), on réordonne par glisser-déposer, on peut optimiser l'ordre. « Valider la mission » donne une vue de lecture ; l'export (synthèse ou programmation complète) passe par l'impression du navigateur : choisir « Enregistrer au format PDF ». Rien n'est enregistré dans Grist : la mission disparaît au rechargement de la page.
 
 ---
@@ -111,4 +111,4 @@ On ajoute des points à l'itinéraire depuis leur popup ou leur fiche, on choisi
 - Le widget n'a pas été éprouvé sur de très grandes tables (plusieurs milliers de points) : les filtres et la liste (limitée à 5 000 lignes, sans message) peuvent ralentir.
 - Les infobulles d'aide au survol ne s'affichent pas sur écran tactile.
 - Le style repris de Grist ne lit que les réglages de colonne, pas ceux propres à une vue.
-- Une mission d'itinéraire n'est pas conservée au rechargement.
+- Un itinéraire n'est pas conservée au rechargement.
