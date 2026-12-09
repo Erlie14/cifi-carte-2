@@ -310,7 +310,7 @@
 <aside id="fiche-panel" aria-label="Fiche du point" aria-hidden="true"></aside>
 
 <script>
-const VERSION = '178';
+const VERSION = '180';
 const peutModifier = !/[?&]readonly=(1|true)/i.test(location.search);
 const FORMES = ['rond','goutte','carre','losange','triangle'], FORMES_LIB = { rond:'Rond', goutte:'Goutte', carre:'Carré', losange:'Losange', triangle:'Triangle' }, SYMBOLES = { rond:'●', carre:'■', losange:'◆', triangle:'▲' };
 const pastille = (f, c, t, bc, be, tail) => `<span class="sw" style="width:${tail + 4}px"><span class="pin f-${f}${sombre(c) ? ' sombre' : ''}" style="background:${c};${bc ? (be === 0 ? 'border:0;' : `border:${Math.max(1, Math.round((be ?? 3) * tail / 30))}px solid ${bc};`) : ''}width:${tail}px;height:${tail}px;font-size:${String(t || '').length > 2 ? Math.round(tail * 0.36) : Math.round(tail * 0.55)}px"><span>${esc(t || '')}</span></span></span>`;
@@ -1124,7 +1124,8 @@ async function chargerLibelles() {
   } catch (e) { console.warn('Libellés indisponibles', e); try { bandeau('Les libellés des colonnes n’ont pas pu être lus : les noms techniques sont affichés.', 8000); } catch (e2) { /* affichage seul */ } }
   await chargerTable();
 }
-async function chargerTabLiee(x) { try { const rt = await grist.docApi.fetchTable(x), mm = new Map(); rt.id.forEach((id, k) => { const o = { id }; Object.keys(rt).forEach(c => { if (c !== 'id') o[c] = rt[c][k]; }); mm.set(id, o); }); refTabs[x] = mm; delete refEchec[x]; } catch (e) { refEchec[x] = String((e && e.message) || e); } }
+const tablesLues = () => [tid, ...tablesLiees()].filter(Boolean);   // les seules tables dont le contenu est lu : celle de la carte et celles choisies dans les réglages
+async function chargerTabLiee(x) { try { if (!tablesLues().includes(x)) throw new Error('table non utilisée dans les réglages : lecture refusée'); const rt = await grist.docApi.fetchTable(x), mm = new Map(); rt.id.forEach((id, k) => { const o = { id }; Object.keys(rt).forEach(c => { if (c !== 'id') o[c] = rt[c][k]; }); mm.set(id, o); }); refTabs[x] = mm; delete refEchec[x]; } catch (e) { refEchec[x] = String((e && e.message) || e); } }
 let derLiees = 0;
 async function chargerLiees(manquantes) {   // charge les tables liées (seulement celles qui manquent, ou toutes au plus toutes les 4 s), puis remet à jour la fiche, la progression et la configuration
   const need = manquantes ? tablesLiees().filter(x => !refTabs[x]) : tablesLiees();
@@ -1240,11 +1241,11 @@ function aideCacher() { clearTimeout(aideT); aideEl.style.display = 'none'; }
 /* ================= MESSAGES PASSAGERS ================= */
 const msgEl = document.createElement('div'); msgEl.id = 'message'; msgEl.setAttribute('role', 'status'); msgEl.setAttribute('aria-live', 'polite');
 msgEl.innerHTML = '<span class="txt"></span><button type="button" class="x" aria-label="Fermer le message">✕</button>'; document.body.appendChild(msgEl);
-const MSG_STYLES = { info:['#000091', '#ffffff'], attention:['#f4821f', '#161616'], urgent:['#e1000f', '#ffffff'] }, msgVus = new Set();
+const MSG_STYLES = { info:['#e8edff', '#0063cb'], attention:['#fff4e5', '#7a4a00'], urgent:['#ffe9e9', '#b30000'] }, msgVus = new Set();
 const msgTexte = () => { const m = cfg.message, t = m.tab && m.col && refTabs[m.tab]; if (t) for (const r of t.values()) { const v = String(r[m.col] ?? '').trim(); if (v) return v; } return ''; };   // première valeur non vide de la colonne
 function msgSession(k, poser) { k = 'cifi-msg-' + k; if (poser) { msgVus.add(k); try { sessionStorage.setItem(k, '1'); } catch (e) { /* stockage indisponible */ } return true; } try { return sessionStorage.getItem(k) === '1' || msgVus.has(k); } catch (e) { return msgVus.has(k); } }
 function afficherMessage() {
-  const m = cfg.message, [fond, coul] = MSG_STYLES[m.style]; msgEl.style.background = fond; msgEl.style.color = coul; msgEl.className = 'ouvert ' + m.pos;
+  const m = cfg.message, [fond, coul] = MSG_STYLES[m.style]; msgEl.style.background = fond; msgEl.style.color = coul; msgEl.style.borderLeft = '5px solid ' + coul; msgEl.className = 'ouvert ' + m.pos;
   msgEl.querySelector('.txt').textContent = msgTxt; clearTimeout(msgFin);
   if (m.duree > 0) msgFin = setTimeout(fermerMessage, m.duree * 1000); if (m.rep === 'session') msgSession(msgTxt, true);
 }
@@ -1762,6 +1763,9 @@ function carteRegle(r, i) {
     ${lig('Halo animé', `<select data-a="rpum" ${R} aria-label="Halo animé"><option value=""${r.pulse.on ? '' : ' selected'}>Aucun</option>${[['lent', 'Lent'], ['normal', 'Normal'], ['rapide', 'Rapide']].map(([v, t]) => `<option value="${v}"${r.pulse.on && r.pulse.rythme === v ? ' selected' : ''}>${t}</option>`).join('')}</select>${r.pulse.on ? `<input type="color" data-a="rpuc" ${R} value="${r.pulse.couleur}" aria-label="Couleur du halo">` : ''}`)}
   </div></details>`;
 }
+function blocTablesLues() {
+  return `<section><h3>Tables lues par ce widget</h3><p class="vide" style="font-size:12px;margin:0 0 6px">Le contenu n’est lu que dans ces tables, déduites de vos réglages : ${tablesLues().map(t => `<strong>${esc(joli(t))}</strong>`).join(', ') || 'aucune'}. Pour les noms et types des colonnes, le widget lit aussi la structure du document, sans en lire le contenu. Les seules requêtes vers l’extérieur visent l’IGN (fonds de carte, itinéraires) et geo.api.gouv.fr (communes) ; elles ne transmettent que des coordonnées ou des noms de lieux, jamais le contenu de vos tables.</p></section>`;
+}
 function blocSauvegarde() {
   return `<section><h3>Sauvegarde et partage des réglages</h3><p class="vide" style="font-size:12px;margin:0 0 6px">Exportez vos réglages sous forme de texte pour les conserver ou les copier dans un autre document ; importez un texte exporté pour l’appliquer ici.</p>
     <div class="rg-l2"><button type="button" data-a="exp">Exporter les réglages</button></div>
@@ -1772,13 +1776,12 @@ function blocSauvegarde() {
 function blocMessages() {
   const m = cfg.message, A = f => `data-a="ms" data-f="${f}"`, tabs = tablesDispo().map(t => [t, joli(t)]), cols = m.tab ? colsOpt(colsDe(m.tab), c => libelT(m.tab, c)) : [], txt = msgTexte();
   return `<p class="vide" style="font-size:12px">Un message passager s’affiche en bandeau sur la carte. Son texte est la première valeur non vide d’une colonne d’une table Grist : pour le changer, modifiez la table (couleurs et mise en forme du texte non prises en compte).</p>
-    ${lig('Table du message', selectHtml(A('tab'), tabs, m.tab, 'Table…'))}
-    ${lig('Colonne du texte', selectHtml(A('col'), cols, m.col, 'Colonne…'))}
-    ${m.tab && m.col ? `<small class="res${txt ? '' : ' warn'}">${txt ? 'Message actuel : ' + esc(txt.slice(0, 80)) : '⚠ la colonne est vide : aucun message affiché'}</small>` : ''}
-    <div class="rg-l2">${selectHtml(A('style'), [['info', 'Information'], ['attention', 'Attention'], ['urgent', 'Urgent']], m.style)}${selectHtml(A('pos'), [['haut', 'En haut de la carte'], ['bas', 'En bas de la carte']], m.pos)}</div>
-    <div class="rg-l2"><label>Durée d’affichage <input type="number" min="0" max="600" ${A('duree')} value="${m.duree || ''}" placeholder="jusqu’à la fermeture" style="width:150px"> s</label></div>
-    <div class="rg-l2">${selectHtml(A('rep'), [['ouverture', 'À chaque ouverture de la carte'], ['session', 'Une fois, tant que la page reste ouverte'], ['intervalle', 'Répété à intervalle régulier']], m.rep)}${m.rep === 'intervalle' ? `<label>toutes les <input type="number" min="1" max="240" ${A('min')} value="${m.min}" style="width:64px"> min</label>` : ''}</div>
-    <div class="rg-l2">${btn('ms-prev', '', 'Aperçu')}</div>`;
+    ${lig('Texte lu dans', selectHtml(A('tab') + ' aria-label="Table"', tabs, m.tab, 'Table…') + selectHtml(A('col') + ' aria-label="Colonne"', cols, m.col, 'Colonne…'))}
+    ${m.tab && m.col ? `<div class="rg-l2"><small class="res${txt ? '' : ' warn'}">${txt ? 'Message actuel : ' + esc(txt.slice(0, 80)) : '⚠ colonne vide : aucun message'}</small>${btn('ms-prev', '', 'Aperçu')}</div>` : ''}
+    ${lig('Type de message', selectHtml(A('style'), [['info', 'Information'], ['attention', 'Attention'], ['urgent', 'Urgent']], m.style))}
+    ${lig('Position', selectHtml(A('pos'), [['haut', 'En haut de la carte'], ['bas', 'En bas de la carte']], m.pos))}
+    ${lig('Durée', `<input type="number" min="0" max="600" ${A('duree')} value="${m.duree || ''}" placeholder="jusqu’à la fermeture" style="width:150px"> s`)}
+    ${lig('Répétition', selectHtml(A('rep'), [['ouverture', 'À chaque ouverture'], ['session', 'Une fois par session'], ['intervalle', 'À intervalle régulier']], m.rep) + (m.rep === 'intervalle' ? `<input type="number" min="1" max="240" ${A('min')} value="${m.min}" style="width:64px" aria-label="Minutes"> min` : ''))}`;
 }
 function blocRecherche() {
   const R = cfg.recherche;
@@ -1955,6 +1958,7 @@ function contenuOnglet() {
     ${optStyleGrist()}
     <label>Police d’écriture ${sl('police', Object.keys(POLICES))}</label>
     <p class="vide" style="font-size:12px;margin:0">Police utilisée pour tous les textes du widget.</p></section>
+    ${blocTablesLues()}
     ${blocSauvegarde()}`;
 }
 const AIDES_ONGLET = {
@@ -1985,7 +1989,7 @@ function dessiner() {
 }
 function fermerReglages() { modal.classList.remove('ouvert'); picker = null; majCfgClasses(); msgSig = ''; planifierMessages(); }
 function bandeau(texte, duree) {   // petit message d'information sur la carte (refus d'accès, etc.)
-  fermerMessage(); msgEl.style.background = '#e1000f'; msgEl.style.color = '#fff'; msgEl.className = 'ouvert haut'; msgEl.querySelector('.txt').textContent = texte;
+  fermerMessage(); msgEl.style.background = MSG_STYLES.urgent[0]; msgEl.style.color = MSG_STYLES.urgent[1]; msgEl.style.borderLeft = '5px solid ' + MSG_STYLES.urgent[1]; msgEl.className = 'ouvert haut'; msgEl.querySelector('.txt').textContent = texte;
   clearTimeout(msgFin); msgFin = setTimeout(fermerMessage, duree || 7000);
 }
 function ecrireEtConfirmer(delai) {   // écrit les réglages, puis attend que Grist les renvoie : preuve que l'enregistrement a vraiment eu lieu
@@ -2136,7 +2140,7 @@ modal.addEventListener('change', e => {
     case 'cv': R.si[k].v = t.value; break;
     default: return;
   }
-  sauver(['add', 'tri-on', 'rcm', 'rct', 'cc', 'co', 'cn-on', 'cw-on', 'rbm', 'rbn', 'rpum', 'eh-txt-on', 'rdm'].includes(a) || (a === 'eh' && t.dataset.f === 'fond') || (a === 'et' && ['couleur', 'contenu'].includes(t.dataset.f)) || (a === 'pi' && ['forme', 'reste', 'grp', 'val'].includes(t.dataset.f)) || (a === 'pc' && t.dataset.f === 'op') || (a === 'fl' && ['type', 'tous', 'fond-on', 'coul-on'].includes(t.dataset.f)) || (a === 'st' && /-on$/.test(t.dataset.f)) || ((a === 'lie' || a === 'tb') && /-on$/.test(t.dataset.f)) || (a === 'ms' && ['style', 'rep'].includes(t.dataset.f)) || a === 'sec-type' || a === 'tb-h' || (a === 'lie' && ['table', 'mode', 'afficherVide', 'grp'].includes(t.dataset.f)) || (a === 'tb-c' && t.dataset.f === 'c'));
+  sauver(['add', 'tri-on', 'rcm', 'rct', 'cc', 'co', 'cn-on', 'cw-on', 'rbm', 'rbn', 'rpum', 'eh-txt-on', 'rdm'].includes(a) || (a === 'eh' && t.dataset.f === 'fond') || (a === 'et' && ['couleur', 'contenu'].includes(t.dataset.f)) || (a === 'pi' && ['forme', 'reste', 'grp', 'val'].includes(t.dataset.f)) || (a === 'pc' && t.dataset.f === 'op') || (a === 'fl' && ['type', 'tous', 'fond-on', 'coul-on'].includes(t.dataset.f)) || (a === 'st' && /-on$/.test(t.dataset.f)) || ((a === 'lie' || a === 'tb') && /-on$/.test(t.dataset.f)) || (a === 'ms' && ['tab', 'rep'].includes(t.dataset.f)) || a === 'sec-type' || a === 'tb-h' || (a === 'lie' && ['table', 'mode', 'afficherVide', 'grp'].includes(t.dataset.f)) || (a === 'tb-c' && t.dataset.f === 'c'));
 });
 modal.addEventListener('input', e => { const t = e.target; if (t.dataset && t.dataset.a === 'pk-q' && picker) { picker.q = t.value; const q = sansAccent(t.value); modal.querySelectorAll('.pk-item').forEach(x => { x.style.display = !q || x.dataset.lib.includes(q) ? '' : 'none'; }); } });
 modal.addEventListener('toggle', e => { const d = e.target; if (!d.matches || !d.matches('details.gen')) return; if (d.dataset.ok === 'el') { if (d.open) elOuverts.add(d.dataset.e); else elOuverts.delete(d.dataset.e); return; } const i = +d.dataset.i, k = d.dataset.ok, o = k === 'col' ? listeDe(d.dataset.g)[i] : k === 'sec' ? cfg.sections[i] : k === 'fl' ? cfg.filtres[i] : k === 'pi' ? cfg.prog.inds[i] : null; if (o) o.o = d.open; }, true);
